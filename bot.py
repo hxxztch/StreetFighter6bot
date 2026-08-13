@@ -348,6 +348,8 @@ async def main():
                     try:
                         raw = await ws.recv()
                         data = json.loads(raw)
+                        if isinstance(data, list):
+                            data = data[0] if data else {}
                         if data.get("post_type") == "message":
                             asyncio.create_task(handle_message(ws, data))
                         elif data.get("echo") in PENDING:
