@@ -6,6 +6,38 @@ def _judge(val, mn, mx, is_pct=False):
     elif val > mx: return "偏高", "#f39c12"
     return "正常", "#2ecc71"
 
+
+TAG_RULES = {
+    "di": {"high": "#爱开迸发", "low": "#不太爱迸"},
+    "throw": {"high": "#投神", "low": "#投得太少"},
+    "punish": {"high": "#确反机器", "low": "#确反得练"},
+    "drive_throw": {"high": "#蓝防投手", "low": "#蓝防投偏少"},
+    "stun": {"high": "#打晕流", "low": "#打晕偏少"},
+    "corner_time": {"high": "#压角狂魔", "low": "#压角偏少"},
+    "pressed_time": {"high": "#总被压", "low": "#不常被压"},
+    "corner_ratio": {"high": "#角落压制党", "low": "#角落压力小"},
+    "parry": {"high": "#蓝防战士", "low": "#蓝防偏少"},
+    "perfect_parry": {"high": "#精防大神", "low": "#精防得练"},
+    "tech": {"high": "#拆投机器", "low": "#拆投偏弱"},
+    "drive_reversal": {"high": "#斗反流", "low": "#斗反省着用"},
+    "di_received": {"high": "#总吃迸", "low": "#防迸不错"},
+    "punish_received": {"high": "#总被确反", "low": "#很少被确反"},
+    "thrown": {"high": "#总被投", "low": "#防投不错"},
+    "drive_thrown": {"high": "#总被蓝防投", "low": "#蓝防投防得不错"},
+    "stun_received": {"high": "#总被晕", "low": "#晕抗不错"},
+    "parry_rate": {"high": "#精防率怪", "low": "#精防率偏低"},
+}
+
+DRIVE_TAG_RULES = {
+    "取消绿冲": "#爱取消绿冲",
+    "裸绿冲": "#裸绿冲上头",
+    "斗爆技(OD)": "#OD狂魔",
+    "蓝防": "#蓝防当饭吃",
+    "迸发消耗": "#爱开迸发",
+    "斗气反击": "#斗反流",
+    "其他": "#斗气去向成谜",
+}
+
 def _calc_streaks(results):
     if not results: return 0, 0, 0, ""
     max_w = max_l = 0; cnt = 1
@@ -76,7 +108,7 @@ def analyze_card(data: "PlayerData", chars_list: list):
             val = s.get(key, 0); unit = c.get("unit", ""); mn, mx = c["min"], c["max"]
             status, color = _judge(val, mn, mx, is_pct=(unit == "%"))
             ref = "MR15 " + str(mn) + "-" + str(mx) + unit
-            items.append({"label": c["label"], "value": val, "unit": unit, "ref": ref, "status": status, "color": color})
+            items.append({"key": key, "label": c["label"], "value": val, "unit": unit, "ref": ref, "status": status, "color": color, "min": mn, "max": mx})
         return items
     off_items = _build(OFF)
     def_items = _build(DEF)
@@ -93,11 +125,27 @@ def analyze_card(data: "PlayerData", chars_list: list):
     if ts.ca_rate and ts.ca_rate > 0:
         sa_items.append({"label": "CA", "pct": round(ts.ca_rate / total_sa * 100, 1), "color": "#D42020"})
 
-    tags = []
+    tag_candidates = []
     for item in off_items + def_items:
-        if item["status"] != "正常":
-            clean = item["label"].replace("(DI)", "").replace("(OD)", "")
-            tags.append(clean + ("高" if item["status"] == "偏高" else "低"))
+        if item["status"] == "正常":
+            continue
+        rule = TAG_RULES.get(item["key"])
+        if not rule:
+            continue
+        phrase = rule["high"] if item["status"] == "偏高" else rule["low"]
+        base = item.get("value", 0)
+        mn = item.get("min", 0)
+        mx = item.get("max", 1)
+        severity = abs(base - mn) / max(abs(mx - mn), 0.0001)
+        tag_candidates.append((severity, phrase))
+
+    for item in drive_items[:4]:
+        if item.get("pct", 0) >= 12:
+            phrase = DRIVE_TAG_RULES.get(item["label"], "#" + item["label"])
+            tag_candidates.append((0.5 + item["pct"] / 100, phrase))
+
+    tag_candidates.sort(key=lambda item: (-item[0], item[1]))
+    tags = [phrase for _, phrase in tag_candidates[:7]]
 
     ranked_res = [m.result for m in data.recent_matches if "rank" in m.mode.lower() and m.result in ("win", "lose")]
     all_res = [m.result for m in data.recent_matches if m.result in ("win", "lose")][:30]
@@ -116,5 +164,5 @@ def analyze_card(data: "PlayerData", chars_list: list):
     return {"username": data.username, "player_id": data.player_id, "platform": data.platform,
         "main_char": mc.get("name", "?") if isinstance(mc, dict) else "?", "main_rank": main_rank,
         "offense_items": off_items, "defense_items": def_items, "drive_items": drive_items,
-        "sa_items": sa_items, "tags": tags[:5], "vs_list": vs_list[:6], "low_sample": low_sample,
+        "sa_items": sa_items, "tags": tags, "vs_list": vs_list[:6], "low_sample": low_sample,
         "streaks": streaks, "games": ts.games_played}

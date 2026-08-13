@@ -49,7 +49,7 @@ def _gen_html(a):
     off_rows = _stat_rows(a.get("offense_items", []))
     def_rows = _stat_rows(a.get("defense_items", []))
 
-    tags_html = " ".join("<span class='tag'>#" + t + "</span>" for t in a.get("tags", []))
+    tags_html = " ".join("<span class='tag'>" + ("#" if not t.startswith("#") else "") + t + "</span>" for t in a.get("tags", []))
 
     vs_list = a.get("vs_list", [])
     vs_rows = ""

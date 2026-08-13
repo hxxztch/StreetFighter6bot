@@ -170,6 +170,12 @@ def build_player_context(data) -> str:
         + "，".join(f"{k} {v:.0f}%" for k, v in top_du)
     )
 
+    from src.analyzer.card_analyzer import analyze_card
+
+    card = analyze_card(data, data.characters)
+    if card.get("tags"):
+        parts.append("打法标签：" + " ".join(card["tags"]))
+
     recent = data.recent_matches[:8]
     if recent:
         parts.append(
