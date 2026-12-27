@@ -1,9 +1,13 @@
 """Card analyzer for offense/defense deep dive"""
+
 from src.buckler.models import PlayerData
 
+
 def _judge(val, mn, mx, is_pct=False):
-    if val < mn: return "偏低", "#3b82f6"
-    elif val > mx: return "偏高", "#f39c12"
+    if val < mn:
+        return "偏低", "#3b82f6"
+    elif val > mx:
+        return "偏高", "#f39c12"
     return "正常", "#2ecc71"
 
 
@@ -38,46 +42,63 @@ DRIVE_TAG_RULES = {
     "其他": "#斗气去向成谜",
 }
 
+
 def _calc_streaks(results):
-    if not results: return 0, 0, 0, ""
-    max_w = max_l = 0; cnt = 1
+    if not results:
+        return 0, 0, 0, ""
+    max_w = max_l = 0
+    cnt = 1
     for i in range(1, len(results)):
-        if results[i] == results[i-1]: cnt += 1
+        if results[i] == results[i - 1]:
+            cnt += 1
         else:
-            if results[i-1] == "win" and cnt > max_w: max_w = cnt
-            if results[i-1] == "lose" and cnt > max_l: max_l = cnt
+            if results[i - 1] == "win" and cnt > max_w:
+                max_w = cnt
+            if results[i - 1] == "lose" and cnt > max_l:
+                max_l = cnt
             cnt = 1
-    if results[-1] == "win" and cnt > max_w: max_w = cnt
-    if results[-1] == "lose" and cnt > max_l: max_l = cnt
+    if results[-1] == "win" and cnt > max_w:
+        max_w = cnt
+    if results[-1] == "lose" and cnt > max_l:
+        max_l = cnt
     cur = 1
     for i in range(1, len(results)):
-        if results[i] == results[0]: cur += 1
-        else: break
+        if results[i] == results[0]:
+            cur += 1
+        else:
+            break
     return max_w, max_l, cur, results[0]
 
+
 def analyze_card(data: "PlayerData", chars_list: list):
-    ts = data.tech_stats; du = data.drive_usage
+    ts = data.tech_stats
+    du = data.drive_usage
     # Buckler battle_stats are already per-game averages
-    s = {
-        "di": round(ts.drive_impacts, 1),
-        "throw": round(ts.throws_landed, 1),
-        "punish": round(ts.punish_counters, 1),
-        "drive_throw": round(ts.throw_drive_parry, 1),
-        "stun": round(ts.stuns, 2),
-        "corner_time": round(ts.corner_pressure_time, 1),
-        "pressed_time": round(ts.corner_pressured_time, 1),
-        "corner_ratio": round(ts.corner_pressure_time / max(ts.corner_pressured_time, 0.1), 1),
-        "parry": round(ts.drive_parry, 1),
-        "perfect_parry": round(ts.perfect_parries, 1),
-        "tech": round(ts.throw_escapes, 1),
-        "drive_reversal": round(ts.drive_reversal, 2),
-        "di_received": round(ts.drive_impacts_received, 1),
-        "punish_received": round(ts.punished_received, 1),
-        "thrown": round(ts.throws_landed + ts.throw_escapes, 1),
-        "drive_thrown": round(ts.received_throw_drive_parry, 1),
-        "stun_received": round(ts.stuns_received, 2),
-        "parry_rate": round(ts.perfect_parries / max(ts.drive_parry, 1) * 100, 1),
+    fields = {
+        "di": "drive_impacts",
+        "throw": "throws_landed",
+        "punish": "punish_counters",
+        "drive_throw": "throw_drive_parry",
+        "stun": "stuns",
+        "corner_time": "corner_pressure_time",
+        "pressed_time": "corner_pressured_time",
+        "parry": "drive_parry",
+        "perfect_parry": "perfect_parries",
+        "tech": "throw_escapes",
+        "drive_reversal": "drive_reversal",
+        "di_received": "drive_impacts_received",
+        "punish_received": "punished_received",
+        "thrown": "throws_received",
+        "drive_thrown": "received_throw_drive_parry",
+        "stun_received": "stuns_received",
     }
+    s = {key: ts.read(source) for key, source in fields.items()}
+
+    def ratio(a, b, factor=1):
+        return a * factor / b if a is not None and b else None
+
+    s["corner_ratio"] = ratio(s["corner_time"], s["pressed_time"])
+    s["parry_rate"] = ratio(s["perfect_parry"], s["parry"], 100)
 
     OFF = {
         "di": {"min": 0.2, "max": 0.4, "label": "迸发(DI)"},
@@ -105,29 +126,62 @@ def analyze_card(data: "PlayerData", chars_list: list):
     def _build(cfg):
         items = []
         for key, c in cfg.items():
-            val = s.get(key, 0); unit = c.get("unit", ""); mn, mx = c["min"], c["max"]
-            status, color = _judge(val, mn, mx, is_pct=(unit == "%"))
-            ref = "MR15 " + str(mn) + "-" + str(mx) + unit
-            items.append({"key": key, "label": c["label"], "value": val, "unit": unit, "ref": ref, "status": status, "color": color, "min": mn, "max": mx})
+            val = s.get(key)
+            unit = c.get("unit", "")
+            mn, mx = c["min"], c["max"]
+            if val is not None:
+                val = round(val, 2 if unit != "%" else 1)
+            status, color = (
+                ("暂无", "#89949F") if val is None else _judge(val, mn, mx, is_pct=(unit == "%"))
+            )
+            ref = str(mn) + "–" + str(mx) + unit
+            items.append(
+                {
+                    "key": key,
+                    "label": c["label"],
+                    "value": val,
+                    "unit": unit,
+                    "ref": ref,
+                    "status": status,
+                    "color": color,
+                    "min": mn,
+                    "max": mx,
+                }
+            )
         return items
+
     off_items = _build(OFF)
     def_items = _build(DEF)
 
     drive_items = []
-    if du:
+    if du and du.total:
         pcts = du.percentages()
-        drive_items = [{"label": k, "pct": round(v, 1)} for k, v in sorted(pcts.items(), key=lambda x: x[1], reverse=True)]
+        drive_items = [
+            {"label": k, "pct": round(v, 1)}
+            for k, v in sorted(pcts.items(), key=lambda x: x[1], reverse=True)
+        ]
 
     sa_items = []
-    total_sa = max(ts.sa_lv1_rate + ts.sa_lv2_rate + ts.sa_lv3_rate + (ts.ca_rate or 0), 0.01)
-    for label, rate, color in [("SA1", ts.sa_lv1_rate, "#E8B923"), ("SA2", ts.sa_lv2_rate, "#F09C2A"), ("SA3", ts.sa_lv3_rate, "#E64E38")]:
-        sa_items.append({"label": label, "pct": round(rate / total_sa * 100, 1), "color": color})
-    if ts.ca_rate and ts.ca_rate > 0:
-        sa_items.append({"label": "CA", "pct": round(ts.ca_rate / total_sa * 100, 1), "color": "#D42020"})
+    rates = [
+        (label, ts.read(key), color)
+        for label, key, color in [
+            ("SA1", "sa_lv1_rate", "#E8B923"),
+            ("SA2", "sa_lv2_rate", "#F09C2A"),
+            ("SA3", "sa_lv3_rate", "#E64E38"),
+            ("CA", "ca_rate", "#D42020"),
+        ]
+    ]
+    if all(rate is not None for _, rate, _ in rates):
+        total_sa = sum(rate for _, rate, _ in rates)
+        if total_sa:
+            sa_items = [
+                {"label": label, "pct": round(rate / total_sa * 100, 1), "color": color}
+                for label, rate, color in rates
+            ]
 
     tag_candidates = []
     for item in off_items + def_items:
-        if item["status"] == "正常":
+        if item["status"] in ("正常", "暂无"):
             continue
         rule = TAG_RULES.get(item["key"])
         if not rule:
@@ -136,7 +190,7 @@ def analyze_card(data: "PlayerData", chars_list: list):
         base = item.get("value", 0)
         mn = item.get("min", 0)
         mx = item.get("max", 1)
-        severity = abs(base - mn) / max(abs(mx - mn), 0.0001)
+        severity = max(mn - base, base - mx) / max(abs(mx - mn), 0.0001)
         tag_candidates.append((severity, phrase))
 
     for item in drive_items[:4]:
@@ -145,24 +199,60 @@ def analyze_card(data: "PlayerData", chars_list: list):
             tag_candidates.append((0.5 + item["pct"] / 100, phrase))
 
     tag_candidates.sort(key=lambda item: (-item[0], item[1]))
-    tags = [phrase for _, phrase in tag_candidates[:7]]
+    tags = list(dict.fromkeys(phrase for _, phrase in tag_candidates))[:7] if ts.games_played else []
 
-    ranked_res = [m.result for m in data.recent_matches if "rank" in m.mode.lower() and m.result in ("win", "lose")]
+    ranked_res = [
+        m.result
+        for m in data.recent_matches[:30]
+        if ("rank" in m.mode.lower() or "排位" in m.mode) and m.result in ("win", "lose")
+    ]
     all_res = [m.result for m in data.recent_matches if m.result in ("win", "lose")][:30]
     rmax_w, rmax_l, rcur, rcur_t = _calc_streaks(ranked_res)
     amax_w, amax_l, acur, acur_t = _calc_streaks(all_res)
-    streaks = {"ranked_max_win": rmax_w, "ranked_max_lose": rmax_l, "ranked_cur": rcur, "ranked_cur_type": rcur_t,
-               "all_max_win": amax_w, "all_max_lose": amax_l, "all_cur": acur, "all_cur_type": acur_t}
+    streaks = {
+        "sample": len(all_res),
+        "ranked_sample": len(ranked_res),
+        "ranked_max_win": rmax_w,
+        "ranked_max_lose": rmax_l,
+        "ranked_cur": rcur,
+        "ranked_cur_type": rcur_t,
+        "all_max_win": amax_w,
+        "all_max_lose": amax_l,
+        "all_cur": acur,
+        "all_cur_type": acur_t,
+    }
 
-    vs_list = []; low_sample = []
-    for mu in data.ranked_matchups[:10]:
-        if mu.total < 2: low_sample.append(mu.opponent_char)
-        elif mu.total > 0: vs_list.append({"name": mu.opponent_char, "rate": round(mu.win_rate * 100, 1), "detail": str(mu.wins) + "/" + str(mu.total), "pct": round(mu.win_rate * 100, 1)})
+    vs_list = []
+    low_sample = []
+    for mu in data.opponents()[:10]:
+        if mu.total < 2:
+            low_sample.append(mu.opponent_char)
+        elif mu.total > 0:
+            vs_list.append(
+                {
+                    "name": mu.opponent_char,
+                    "rate": round(mu.win_rate * 100, 1),
+                    "detail": str(mu.wins) + "/" + str(mu.total),
+                    "pct": round(mu.win_rate * 100, 1),
+                }
+            )
 
     mc = chars_list[0] if chars_list else {}
-    main_rank = mc.get("rank", "?") if isinstance(mc, dict) else "?"
-    return {"username": data.username, "player_id": data.player_id, "platform": data.platform,
-        "main_char": mc.get("name", "?") if isinstance(mc, dict) else "?", "main_rank": main_rank,
-        "offense_items": off_items, "defense_items": def_items, "drive_items": drive_items,
-        "sa_items": sa_items, "tags": tags, "vs_list": vs_list[:6], "low_sample": low_sample,
-        "streaks": streaks, "games": ts.games_played}
+    main_rank = mc.get("rank", "Unranked") if isinstance(mc, dict) else mc.rank
+    main_char = mc.get("name", "暂无角色") if isinstance(mc, dict) else mc.name
+    return {
+        "username": data.username,
+        "player_id": data.player_id,
+        "platform": data.platform,
+        "main_char": main_char,
+        "main_rank": main_rank,
+        "offense_items": off_items,
+        "defense_items": def_items,
+        "drive_items": drive_items,
+        "sa_items": sa_items,
+        "tags": tags,
+        "vs_list": vs_list[:6],
+        "low_sample": low_sample,
+        "streaks": streaks,
+        "games": ts.games_played,
+    }

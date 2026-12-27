@@ -30,6 +30,13 @@ Thumbs.db
 # Data files
 data/sf6bot.db*
 data/sf6bot2.db*
+data/sf6.lock
+data/sf6-supervisor.lock
+data/sf6-service.json
+data/sf6-service.tmp
+data/.sf6-*.tmp
+.env.*
+!.env.example
 
 # One-off scripts in root
 /add_*.py
