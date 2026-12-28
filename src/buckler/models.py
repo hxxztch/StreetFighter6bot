@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field, fields
 from typing import Optional
 
+from src.characters import display_name
+
 
 @dataclass
 class CharacterStat:
@@ -221,4 +223,13 @@ class PlayerData:
             if not isinstance(rows, list) or len(rows) > 512:
                 raise ValueError("cache_length")
             data[key] = [_validate_cache_values(model(**row)) for row in rows]
+        # Translate only validated character fields. Player nicknames and the saved JSON stay intact.
+        for char in data["characters"]:
+            char.name = display_name(char.name)
+        for key in ("overall_matchups", "ranked_matchups", "casual_matchups", "battle_hub_matchups"):
+            for matchup in data[key]:
+                matchup.opponent_char = display_name(matchup.opponent_char)
+        for match in data["recent_matches"]:
+            match.opponent_char = display_name(match.opponent_char)
+            match.player_char = display_name(match.player_char)
         return _validate_cache_values(cls(**data))

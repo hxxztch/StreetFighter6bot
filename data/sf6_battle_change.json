@@ -1,0 +1,1224 @@
+{
+  "version": "2026-12-17",
+  "previousVersion": "2026-10-13",
+  "source": "https://www.streetfighter.com/6/buckler/zh-hans/battle_change",
+  "patchSha256": "10ed038ab7454a7475d522c48db8b2fb1ff7e5e6771c47603edccb0560c7d447",
+  "common": [
+    {
+      "title": "Drive Impact",
+      "note": "精确招架斗气迸发不再停屏，出招方与普通被招架一样为 -3 帧。普通招架回复斗气 20000→10000，精确招架 20000→13000。"
+    },
+    {
+      "title": "Back Dash",
+      "note": "修正超必杀停屏时连续输入后撤步，结束后可能变成前冲的问题。"
+    },
+    {
+      "title": "Super Art 3/Critical Art",
+      "note": "修正卢克、拉希德和爱德的 SA3/CA 无敌结束后相打时，首击伤害足够却未能击倒对方的问题。"
+    }
+  ],
+  "supplementSource": "https://github.com/D4RKONION/FAT/blob/main/src/js/constants/framedata/SF6FrameData.json",
+  "supplementRelease": "FAT 5.11.0 / SF6 #76",
+  "fighters": {
+    "Luke": {
+      "id": "luke",
+      "slug": "luke",
+      "zh": "卢克",
+      "en": "LUKE",
+      "summary": "跳中拳可取消必杀的时点从第 2 个有效帧提前到第 1 个。",
+      "changes": [
+        {
+          "title": "Medium Flash Knuckle (Modern Controls) (↓↙←+Medium Attack)",
+          "note": "修正现代模式手输 214 后接下中攻击偶尔不出中版的问题。"
+        },
+        {
+          "title": "Jumping Medium Punch",
+          "note": "跳中拳可取消必杀的时点从第 2 个有效帧提前到第 1 个。"
+        },
+        {
+          "title": "Snapback Combo (2nd Attack) (Medium Punch > Medium Punch)",
+          "note": "前进距离和攻击判定向前延伸。"
+        },
+        {
+          "title": "Rising Uppercut (Overdrive) (→↓↘+2 Punches)",
+          "note": "第二击打空中对手时，吹飞时间缩短，横向距离加大。"
+        },
+        {
+          "title": "Slam Dunk (2 Punches during Overdrive Rising Uppercut)",
+          "note": "命中改为强制倒地，吹飞更远、时间更短，前方增加连段专用判定。"
+        }
+      ],
+      "inputsSha256": "e71da31dadd26db8db2262bf33638fa089c2e762156c74cacdc45349ca84ace2",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.047",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Jamie": {
+      "id": "jamie",
+      "slug": "jamie",
+      "zh": "杰米",
+      "en": "JAMIE",
+      "summary": "站重拳打出处罚反击时总扣斗气 8000→10000。",
+      "changes": [
+        {
+          "title": "Standing Heavy Punch",
+          "note": "站重拳打出处罚反击时总扣斗气 8000→10000。"
+        },
+        {
+          "title": "Jumping Heavy Kick",
+          "note": "跳重脚第一击有效帧 3→4。"
+        },
+        {
+          "title": "Intoxicated Assault (←+Heavy Punch > Heavy Punch > Heavy Kick with Drink level 3)",
+          "note": "第二击被防 -11→-10，第三击横向吹飞距离缩短。"
+        },
+        {
+          "title": "Normal/Overdrive Freeflow Strikes (Drink level 4) (↓↘→+P or 2 Punches > → + Punch)",
+          "note": "修正首击打康或处罚反击时，后续第一段错误继承增伤与额外扣斗气的问题。"
+        }
+      ],
+      "inputsSha256": "2bd3380a35816c8932b9ac4d1d37fe9e6b5927cbfea147b45df9a0d8cf4191b0",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.048",
+        "bWalk": "0.035",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Manon": {
+      "id": "manon",
+      "slug": "manon",
+      "zh": "曼侬",
+      "en": "MANON",
+      "summary": "轻版命中推开距离缩短。",
+      "changes": [
+        {
+          "title": "Light Rond-point (↓↘→+Light Kick)",
+          "note": "轻版命中推开距离缩短。"
+        },
+        {
+          "title": "Heavy Dégagé (↓↙←+Heavy Kick)",
+          "note": "重版首个有效帧也可打站姿，命中蹲姿 +3→+4，被防 -9→-10。"
+        }
+      ],
+      "inputsSha256": "4713139c77174ccf87166d331b5f3727f549bbcc6797c7059b3d4dbcd363035d",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.0452",
+        "bWalk": "0.031",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Kimberly": {
+      "id": "kimberly",
+      "slug": "kimberly",
+      "zh": "金柏莉",
+      "en": "KIMBERLY",
+      "summary": "站重脚被防 +2→+3。",
+      "changes": [
+        {
+          "title": "Standing Heavy Kick",
+          "note": "站重脚被防 +2→+3。"
+        },
+        {
+          "title": "Crouching Medium Kick",
+          "note": "蹲中脚命中推开距离缩短。"
+        },
+        {
+          "title": "Hisen Kick (→+Heavy Kick)",
+          "note": "第 18～29 帧脚部对飞行道具无敌，被防 -3→-2。"
+        }
+      ],
+      "inputsSha256": "79dff702cf7304d226146c40f0bad1ebe6312da520bf11c1767e2d2b65c5c681",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.0505 (0.0561)",
+        "bWalk": "0.033 (0.0366)",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Marisa": {
+      "id": "marisa",
+      "slug": "marisa",
+      "zh": "玛丽莎",
+      "en": "MARISA",
+      "summary": "蓄力站重拳触发对手预备防御的时点从第 19 帧提前到第 14 帧。",
+      "changes": [
+        {
+          "title": "Standing Heavy Punch (Hold)",
+          "note": "蓄力站重拳触发对手预备防御的时点从第 19 帧提前到第 14 帧。"
+        },
+        {
+          "title": "Crouching Heavy Punch (Hold)",
+          "note": "蓄力蹲重拳可击中身后对手。"
+        },
+        {
+          "title": "Crouching Heavy Kick (Hold)",
+          "note": "蓄力蹲重脚命中地面对手时改为强制倒地。"
+        },
+        {
+          "title": "Heavy Two Hitter (Heavy Punch > Heavy Punch)",
+          "note": "仅从蓄力站重拳派生时，被防推开距离缩短。"
+        }
+      ],
+      "inputsSha256": "975f3a1c6959bbd01f0f7ecd7d3b39dd24c60b8c6482ca53997cde16787b29b1",
+      "supplement": {
+        "health": "10500",
+        "fWalk": "0.039",
+        "bWalk": "0.027",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.9"
+      }
+    },
+    "Lily": {
+      "id": "lily",
+      "slug": "lily",
+      "zh": "莉莉",
+      "en": "LILY",
+      "summary": "蹲中拳启动 8→7，被防 -3→-2，第 22 帧起受击判定前扩。",
+      "changes": [
+        {
+          "title": "Standing Light Kick",
+          "note": "站轻脚的攻击判定与受击判定均向前扩大。"
+        },
+        {
+          "title": "Crouching Medium Punch",
+          "note": "蹲中拳启动 8→7，被防 -3→-2，第 22 帧起受击判定前扩。"
+        },
+        {
+          "title": "Horn Breaker (←+Heavy Punch)",
+          "note": "挥空恢复增加 2 帧，身体受击判定向前扩大。"
+        },
+        {
+          "title": "Super Art 1 Breezing Hawk (↓↘→↓↘→+Punch)",
+          "note": "SA1 第二击连段专用判定扩大，更容易接入演出。"
+        }
+      ],
+      "inputsSha256": "44539131472d1acebf8f270a38526b0d91e158b44c9bc82c73d7ebb9b1eeb435",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.042",
+        "bWalk": "0.027",
+        "fJump": "47 (5+39+3)",
+        "bJump": "47 (5+39+3)",
+        "nJump": "47 (5+39+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "JP": {
+      "id": "jp",
+      "slug": "jp",
+      "zh": "JP",
+      "en": "JP",
+      "summary": "OD 版命中后对手触地反弹，有利帧 +18→+46。命中后的输入缓冲延长。",
+      "changes": [
+        {
+          "title": "Jumping Light Kick",
+          "note": "跳轻脚增加 20% 起手修正。"
+        },
+        {
+          "title": "Normal/Overdrive Departure (↓↙←+P or 2 Punches)",
+          "note": "普通和 OD 版受击判定前扩，传送门变大，版边的门位略向场地中央移动。"
+        },
+        {
+          "title": "Normal/Overdrive Embrace (↓↙←+K or 2 Kicks)",
+          "note": "OD 版命中后对手触地反弹，有利帧 +18→+46。命中后的输入缓冲延长。"
+        }
+      ],
+      "inputsSha256": "98f0a388440fb639a0bbe719f012457b35793b30a031430d6261e3b1a8aac949",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.037",
+        "bWalk": "0.025",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Juri": {
+      "id": "juri",
+      "slug": "juri",
+      "zh": "韩蛛俐",
+      "en": "JURI",
+      "summary": "站重脚处罚反击的横向吹飞距离缩短。",
+      "changes": [
+        {
+          "title": "Normal/Boosted Ankensatsu (Modern Controls) (↓↘→+Medium Attack)",
+          "note": "修正现代模式手输 236 后接下中攻击，普通或强化暗剑杀可能不出招的问题。"
+        },
+        {
+          "title": "Standing Heavy Kick",
+          "note": "站重脚处罚反击的横向吹飞距离缩短。"
+        },
+        {
+          "title": "Normal/Boosted Go Ohsatsu (↓↘→+Heavy Kick)",
+          "note": "普通版延长吹飞和倒地时间，强化版延长倒地时间。"
+        },
+        {
+          "title": "Overdrive Go Ohsatsu (↓↘→+Medium Kick and Heavy Kick)",
+          "note": "OD 版倒地时间延长。"
+        },
+        {
+          "title": "Light Tensenrin (→↓↘+Light Punch)",
+          "note": "轻天旋脚对空吹飞时间增加，第二击的连段计数上限提高。"
+        },
+        {
+          "title": "Overdrive Tensenrin (→↓↘+2 Punches)",
+          "note": "OD 天旋脚提高连段计数上限。"
+        }
+      ],
+      "inputsSha256": "186c3204a79559fc6b6f09ea42162557a55bca43f8294e4d13d5d188cbdc46c6",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.047",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Dee Jay": {
+      "id": "deejay",
+      "slug": "deejay",
+      "zh": "迪 · 杰",
+      "en": "DEE JAY",
+      "summary": "第一击被防击退时间延长 6 帧，扣斗气分配变为 2000+3000，枯竭时首击被防推开更远。",
+      "changes": [
+        {
+          "title": "Face Breaker (←+Heavy Kick)",
+          "note": "第一击被防击退时间延长 6 帧，扣斗气分配变为 2000+3000，枯竭时首击被防推开更远。"
+        },
+        {
+          "title": "Overdrive Jackknife Maximum (Charge ↓, then ↑+2 Kicks)",
+          "note": "OD 版第一击攻击判定下扩，更容易打到低姿态。"
+        },
+        {
+          "title": "Funky Slicer (Light Kick during Jus Cool)",
+          "note": "对手枯竭时被防推开更远。"
+        },
+        {
+          "title": "Waning Moon (Medium Kick during Jus Cool)",
+          "note": "被防 +1→+2。"
+        }
+      ],
+      "inputsSha256": "639c6b8c274a3bb359c755fd24cb7820ae1d0ab820bdfba802f637ecae5166e9",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.043",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Cammy": {
+      "id": "cammy",
+      "slug": "cammy",
+      "zh": "嘉米",
+      "en": "CAMMY",
+      "summary": "普通螺旋飞箭斗气回复提高，轻/中/重/蓄重分别改为 3000/2500/3500/3500。",
+      "changes": [
+        {
+          "title": "Normal Spiral Arrow (↓↘→+Kick)",
+          "note": "普通螺旋飞箭斗气回复提高，轻/中/重/蓄重分别改为 3000/2500/3500/3500。"
+        },
+        {
+          "title": "Light Cannon Spike (→↓↘+Light Kick)",
+          "note": "轻版前两个有效帧对空吹飞时间增加，距离缩短。"
+        },
+        {
+          "title": "Normal Quick Spin Knuckle (↓↙←+Punch)",
+          "note": "普通版斗气回复 2000→3000。"
+        },
+        {
+          "title": "Normal Cannon Strike (↓↙←+Kick during a forward jump)",
+          "note": "普通版触发震屏时，命中或被防的斗气回复 2500→3500。"
+        }
+      ],
+      "inputsSha256": "dc2d7b20c5f1a573b77c65ad200c8118012cdf160be47d62f5ee2327d27616b8",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.0505",
+        "bWalk": "0.033",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Ryu": {
+      "id": "ryu",
+      "slug": "ryu",
+      "zh": "隆",
+      "en": "RYU",
+      "summary": "站重拳被防 -2→-3，被防时推开距离减小，收招末尾的输入缓冲延长。",
+      "changes": [
+        {
+          "title": "Standing Heavy Punch",
+          "note": "站重拳被防 -2→-3，被防时推开距离减小，收招末尾的输入缓冲延长。"
+        },
+        {
+          "title": "Standing Heavy Kick",
+          "note": "站重脚被防 +1→+3。"
+        },
+        {
+          "title": "High Double Strike (Heavy Punch > Heavy Kick)",
+          "note": "站重拳接重脚被防 -8→+3，第二击前进更远，扣斗气 7000→4000。"
+        },
+        {
+          "title": "Whirlwind Kick (→+Heavy Kick)",
+          "note": "被防推开距离缩短。"
+        },
+        {
+          "title": "Normal High Blade Kick (↓↘→+Kick)",
+          "note": "普通版收腿期增加腿部受击判定，挥空时身体受击判定前扩。"
+        },
+        {
+          "title": "Light or Overdrive Normal/Denjin Charge Hashogeki (↓↙←+Light Punch or 2 Punches)",
+          "note": "轻波掌击和 OD 波掌击增加 30% 起手修正，OD 版含电刃炼气状态。"
+        }
+      ],
+      "inputsSha256": "8bbffc91efe41bc874b46c449c96d655c463dae6929b7cc92735672a14d6065e",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.047",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "E.Honda": {
+      "id": "honda",
+      "slug": "ehonda",
+      "zh": "本田",
+      "en": "E. HONDA",
+      "summary": "站中脚斗气回复 1000→2000，削减 2500→4000。",
+      "changes": [
+        {
+          "title": "Standing Medium Kick",
+          "note": "站中脚斗气回复 1000→2000，削减 2500→4000。"
+        },
+        {
+          "title": "Crouching Medium Punch",
+          "note": "蹲中拳命中 +3→+5，攻击判定前扩。"
+        },
+        {
+          "title": "Crouching Heavy Punch",
+          "note": "蹲重拳启动 11→10，有效帧 4→5，命中推开距离缩短。"
+        },
+        {
+          "title": "Light Hundred Hand Slap (↓↙←+Light Punch)",
+          "note": "轻百裂张手启动时前移更多，被防推开距离增加，加 20% 起手修正。"
+        },
+        {
+          "title": "Overdrive Sumo Smash (Charge ↓, then ↑+2 Kicks)",
+          "note": "OD 超级百贯落第一击的前 6 帧增加连段专用判定。"
+        }
+      ],
+      "inputsSha256": "14984d71ea77077579b341825b1cb1bcd097262c598f118fc6e40ddc4a21babd",
+      "supplement": {
+        "health": "10500",
+        "fWalk": "0.045",
+        "bWalk": "0.025",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.9"
+      }
+    },
+    "Blanka": {
+      "id": "blanka",
+      "slug": "blanka",
+      "zh": "布兰卡",
+      "en": "BLANKA",
+      "summary": "提高连段计数上限。",
+      "changes": [
+        {
+          "title": "Amazon River Run (↘+Heavy Punch)",
+          "note": "提高连段计数上限。"
+        },
+        {
+          "title": "Overdrive Electric Thunder (↓↙←+2 Punches)",
+          "note": "OD 放电增加 30% 起手修正和 20% 连段修正。"
+        },
+        {
+          "title": "Normal/Overdrive Electric Thunder (Hold) (↓↙←+Punch or 2 Punches)",
+          "note": "修正停屏期间松开按键不能立即结束蓄力放电的问题。"
+        },
+        {
+          "title": "Normal Electric Thunder (Hold) (↓↙←+Hold Punch)",
+          "note": "普通放电首击拉近对手，末击被防推开更远。"
+        },
+        {
+          "title": "Overdrive Vertical Rolling Attack (Charge ↓, then ↑+2 Kicks)",
+          "note": "OD 版第一击判定下扩。"
+        },
+        {
+          "title": "Normal Aerial Rolling Attack (Charge ←, then →+Punch during a jump)",
+          "note": "普通空中滚动增加 20% 起手修正。"
+        },
+        {
+          "title": "Overdrive Aerial Rolling Attack (Charge ←, then →+Punch during a jump)",
+          "note": "OD 空中滚动仅在被防或挥空时增加 4 帧恢复。"
+        },
+        {
+          "title": "Normal Wild Hunt (↓↘→+Kick)",
+          "note": "修正普通版有效帧受投判定消失的问题。"
+        }
+      ],
+      "inputsSha256": "ab582abad89221d57590f3e0cbc70ccd7f5c512717f5bf77cf0dc4d6b4b79612",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.047",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.9"
+      }
+    },
+    "Guile": {
+      "id": "guile",
+      "slug": "guile",
+      "zh": "古烈",
+      "en": "GUILE",
+      "summary": "轻音速波刃有效帧 45→65。",
+      "changes": [
+        {
+          "title": "Light Sonic Blade (↓↙←+Light Punch)",
+          "note": "轻音速波刃有效帧 45→65。"
+        }
+      ],
+      "inputsSha256": "7f199040121f7484437057f1a0487ff7770740eb865448c0c3154ce667d8cd99",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.043",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Ken": {
+      "id": "ken",
+      "slug": "ken",
+      "zh": "肯",
+      "en": "KEN",
+      "summary": "站重脚被防 -5→-4。",
+      "changes": [
+        {
+          "title": "Medium Attack (Modern Controls) Chin Buster",
+          "note": "现代模式中攻击由站中脚改为站中拳，中→中可出下颚双连。"
+        },
+        {
+          "title": "Assisted Combo 2",
+          "note": "现代辅助连段 2 首招改为蹲中拳，随后接 OD 迅雷脚及派生。"
+        },
+        {
+          "title": "Assisted Combo 3",
+          "note": "现代辅助连段 3 改为站重拳接中迅雷脚，三格超必杀槽时接神龙烈破。"
+        },
+        {
+          "title": "SP/Assist+SP (Modern Controls)",
+          "note": "现代 SP / 辅助+SP 由波动拳改为中迅雷脚。"
+        },
+        {
+          "title": "↓+SP/Assist+↓+SP (Modern Controls)",
+          "note": "现代下+SP / 辅助+下+SP 改为波动拳，普通版可按斜下方向区分强度。"
+        },
+        {
+          "title": "Standing Heavy Kick",
+          "note": "站重脚被防 -5→-4。"
+        },
+        {
+          "title": "Crouching Light Kick",
+          "note": "蹲轻脚命中和被防推开距离缩短，连打取消提前 1 帧。"
+        },
+        {
+          "title": "Crouching Medium Punch",
+          "note": "蹲中拳命中推开距离缩短。"
+        },
+        {
+          "title": "Forward Step Kick (Heavy Kick during Quick Dash)",
+          "note": "前踏踢命中 +1→+2，第 2～4 个有效帧判定前扩，命中推开更近，超必杀取消提前 3 帧。"
+        },
+        {
+          "title": "Overdrive Tatsumaki Senpu-kyaku (↓↙←+2 Kicks)",
+          "note": "OD 龙卷旋风腿命中落地后可取消超必杀，末段反弹更久、吹飞更近，加 30% 起手和 20% 连段修正。"
+        },
+        {
+          "title": "Super Art 3/Critical Art Shinryu Reppa (↓↘→↓↘→+Punch)",
+          "note": "仅从迅雷脚取消神龙烈破 SA3/CA 时使用 2 帧特殊启动。"
+        }
+      ],
+      "inputsSha256": "64f7844b3a0ccb8e90c52d8a013ec885dd68ef9678b3920a5ea6a25ac83f67b5",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.047",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Chun-Li": {
+      "id": "chunli",
+      "slug": "chunli",
+      "zh": "春丽",
+      "en": "CHUN-LI",
+      "summary": "发劲被防 -1→+1。",
+      "changes": [
+        {
+          "title": "Back Dash (←←)",
+          "note": "修正版边后撤步与墙壁之间留缝的问题。"
+        },
+        {
+          "title": "Drive Reversal",
+          "note": "斗气反击第一击下方判定缩小。"
+        },
+        {
+          "title": "Medium/Overdrive Hundred Lightning Kicks (Modern Controls) (↓↘→+Medium Attack or 2 Attack buttons)",
+          "note": "修正现代模式手输 236 后中或 OD 百裂脚可能不出招的问题。"
+        },
+        {
+          "title": "Jumping Medium Punch",
+          "note": "空中气功掌后接跳中拳时降低连段计数上限。"
+        },
+        {
+          "title": "Jumping Heavy Punch",
+          "note": "空中气功掌后接跳重拳时减少连段计数增加量。"
+        },
+        {
+          "title": "Hakkei (←+Heavy Punch)",
+          "note": "发劲被防 -1→+1。"
+        },
+        {
+          "title": "Serenity Stream (Cancel) (↑ during Serenity Stream)",
+          "note": "行云流水总恢复改为 18 帧，此后可自由移动。"
+        },
+        {
+          "title": "Overdrive Tensho Kicks (↓↓+2 Kicks)",
+          "note": "OD 天升腿第一击判定下扩。"
+        },
+        {
+          "title": "Super Art 1 Aerial Kikosho (↓↘→↓↘→+Punch during a jump)",
+          "note": "空中气功掌命中、被防或与飞行道具抵消后，下落可出普通技，加 30% 起手和 20% 连段修正。"
+        },
+        {
+          "title": "Super Art 2 Hoyoku-sen (↓↘→↓↘→+Kick)",
+          "note": "凤翼扇在连段中启动时碰撞判定上扩，减少从空中对手下方穿过的情况。"
+        }
+      ],
+      "inputsSha256": "774af6ff19b103a7ad40e4f70183be1d9a70d2ab0283f22e9fc442bd45e8fee1",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.05",
+        "bWalk": "0.035",
+        "fJump": "49 (4+42+3)",
+        "bJump": "49 (4+42+3)",
+        "nJump": "49 (4+42+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Zangief": {
+      "id": "zangief",
+      "slug": "zangief",
+      "zh": "桑吉尔夫",
+      "en": "ZANGIEF",
+      "summary": "普通和 OD 螺旋打桩机挥空恢复时，受击判定高度与站姿一致。",
+      "changes": [
+        {
+          "title": "Normal/Overdrive Screw Piledriver (360+Punch or 2 Punches) Normal/Overdrive Russian Suplex (→↘↓↙←+Kick or 2 Kicks) Normal/Overdrive Siberian Express (Close/Far Version) (→↘↓↙←+Light, Medium, or 2 Kicks) Super Art 3/Critical Art Bolshoi Storm Buster (720+Punch)",
+          "note": "普通和 OD 螺旋打桩机挥空恢复时，受击判定高度与站姿一致。"
+        },
+        {
+          "title": "Normal/Overdrive Siberian Express (Close/Far Version) (→↘↓↙←+Light, Medium, or 2 Kicks)",
+          "note": "普通/OD 版挥空恢复从 41/44 帧统一到 55 帧，受击判定前扩、上扩。"
+        },
+        {
+          "title": "Normal Throw German Suplex (→+Light Punch and Light Kick) Normal Throw Brain Buster (↓+Light Punch and Light Kick)",
+          "note": "前投和下投范围扩大，投判定启动 5→8，总帧数 30→33。"
+        }
+      ],
+      "inputsSha256": "1f02ddc7cc5b3a1bfd7cbf0979c1a49bfefb81353f9b049a9b2ce0d20b6cb6ef",
+      "supplement": {
+        "health": "11000",
+        "fWalk": "0.0364",
+        "bWalk": "0.025",
+        "fJump": "46 (5+38+3)",
+        "bJump": "46 (5+38+3)",
+        "nJump": "46 (5+38+3)",
+        "throwRange": "1.02"
+      }
+    },
+    "Dhalsim": {
+      "id": "dhalsim",
+      "slug": "dhalsim",
+      "zh": "达尔西姆",
+      "en": "DHALSIM",
+      "summary": "斗气反击命中 +24→+23。",
+      "changes": [
+        {
+          "title": "Drive Reversal",
+          "note": "斗气反击命中 +24→+23。"
+        },
+        {
+          "title": "Normal Yoga Fire (Hold) (↓↘→+Hold any Punch)",
+          "note": "普通蓄力瑜伽火球第一击被防推得更远，第二击前方判定仅限连段，首击被防后出现空隙。"
+        },
+        {
+          "title": "Heavy Yoga Blast (→↘↓↙←+Heavy Kick)",
+          "note": "重版命中延长倒地时间，触地弹起吹飞距离增加。"
+        }
+      ],
+      "inputsSha256": "34c296deed585cf73a7bbfdcb8720d293a4ddcfa64c0572dfd199a3d8338eece",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.028",
+        "bWalk": "0.025",
+        "fJump": "75 (4+68+3)",
+        "bJump": "75 (4+68+3)",
+        "nJump": "75 (4+68+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Rashid": {
+      "id": "rashid",
+      "slug": "rashid",
+      "zh": "拉希德",
+      "en": "RASHID",
+      "summary": "斗气反击下方判定缩小。",
+      "changes": [
+        {
+          "title": "Drive Reversal",
+          "note": "斗气反击下方判定缩小。"
+        },
+        {
+          "title": "Heavy Spinning Mixer (↓↘→+Heavy Punch)",
+          "note": "重版对跳跃攻击无敌从第 6 帧提前到第 5 帧。"
+        },
+        {
+          "title": "Overdrive Arabian Cyclone (↓↙←+2 Punches)",
+          "note": "OD 版气流持续 60→70 帧。"
+        }
+      ],
+      "inputsSha256": "7f87f238a2e8ed0a15de2e7d88dfaa421df30368a6b00a6a88b5d5725a59e9e4",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.045",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "A.K.I.": {
+      "id": "aki",
+      "slug": "aki",
+      "zh": "阿鬼",
+      "en": "A.K.I.",
+      "summary": "OD 版现可在与 Snake Step 相同的时点取消至 Sinister Slide。",
+      "changes": [
+        {
+          "title": "Overdrive Nightshade Pulse (↓↙←+2 Punches)",
+          "note": "OD 版现可在与 Snake Step 相同的时点取消至 Sinister Slide。"
+        }
+      ],
+      "inputsSha256": "420782571ae9dbfcccfb0c8a76c0b6bfdc0ce70f45d7feea224e16e7df89f897",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.0452",
+        "bWalk": "0.032",
+        "fJump": "47 (4+40+3)",
+        "bJump": "47 (4+40+3)",
+        "nJump": "47 (4+40+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Ed": {
+      "id": "ed",
+      "slug": "ed",
+      "zh": "爱德",
+      "en": "ED",
+      "summary": "蹲轻拳命中 +3→+4。",
+      "changes": [
+        {
+          "title": "Crouching Light Punch",
+          "note": "蹲轻拳命中 +3→+4。"
+        },
+        {
+          "title": "Light/Medium/Heavy Psycho Flicker (Hold) (↓↘→+Hold Light, Medium, or Heavy Kick)",
+          "note": "轻中重版可蓄至两级，二级多 200 伤害且轻中版被防拉得更近。自动释放 115→84 帧。"
+        }
+      ],
+      "inputsSha256": "27f86df4abce982129eb42f3d9161c831aced1386156b71a5e282dea46563cb3",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.0475",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Akuma": {
+      "id": "gouki",
+      "slug": "gouki_akuma",
+      "zh": "豪鬼",
+      "en": "AKUMA",
+      "summary": "站重拳命中强制站立。",
+      "changes": [
+        {
+          "title": "Standing Heavy Punch",
+          "note": "站重拳命中强制站立。"
+        },
+        {
+          "title": "Bone Crusher Axe Kick (Medium Kick > Heavy Kick)",
+          "note": "站中脚接重脚的第二击继承首击打康或处罚反击，处罚反击改为触地反弹，扣斗气 5000→2000。"
+        }
+      ],
+      "inputsSha256": "d1fcc61d836bcd18386f576c2d400d527dc26c3180f4746b4e3a29acdc783fea",
+      "supplement": {
+        "health": "9000",
+        "fWalk": "0.052",
+        "bWalk": "0.035",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "M.Bison": {
+      "id": "vega",
+      "slug": "vega_mbison",
+      "zh": "维加",
+      "en": "M. BISON",
+      "summary": "蹲重拳被防 -9→-4，斗气回复 2000→3500，地面处罚反击改为空中旋转吹飞。",
+      "changes": [
+        {
+          "title": "Crouching Heavy Punch",
+          "note": "蹲重拳被防 -9→-4，斗气回复 2000→3500，地面处罚反击改为空中旋转吹飞。"
+        },
+        {
+          "title": "Heavy Backfist Combo (↓↙←+Heavy Punch)",
+          "note": "重反手拳连招首击斗气回复 1250→1750。"
+        },
+        {
+          "title": "Head Press (Kick during Shadow Rise)",
+          "note": "修正踩头落地恢复结束后仍处于可被处罚反击状态的问题。"
+        },
+        {
+          "title": "Somersault Skull Diver (Punch after Head Press hits)",
+          "note": "修正踩头越过空中对手后派生命中，吹飞方向可能反转的问题。"
+        }
+      ],
+      "inputsSha256": "66c89269157cfb5d698483c1633d5a9be444a762d3eb190a37227976054bd39b",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.048",
+        "bWalk": "0.0312",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Terry": {
+      "id": "terry",
+      "slug": "terry",
+      "zh": "特瑞",
+      "en": "TERRY",
+      "summary": "站重拳所削减的斗气 5000→3000。",
+      "changes": [
+        {
+          "title": "Standing Heavy Punch",
+          "note": "站重拳所削减的斗气 5000→3000。"
+        },
+        {
+          "title": "Super Art 2 Twin Geyser (↓↙←↓↙←+Punch > 2 Punches)",
+          "note": "SA2 双重能量喷泉扣斗气 30000→20000，总恢复 70→69 帧。"
+        }
+      ],
+      "inputsSha256": "78d27837e1c46ec84f6e7229ee4a70b616e0db2cf00bfcd01a7ecdd6e874b30d",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.048",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Mai": {
+      "id": "mai",
+      "slug": "mai",
+      "zh": "舞",
+      "en": "MAI",
+      "summary": "蹲中拳命中或被防多 1 帧恢复，命中 +5→+4，被防推开距离缩短。",
+      "changes": [
+        {
+          "title": "Drive Reversal",
+          "note": "斗气反击下方攻击判定缩小。"
+        },
+        {
+          "title": "Crouching Medium Punch",
+          "note": "蹲中拳命中或被防多 1 帧恢复，命中 +5→+4，被防推开距离缩短。"
+        },
+        {
+          "title": "Yume Zakura (Light Punch and Light Kick during a jump)",
+          "note": "梦樱命中少 2 帧恢复，有利帧 +20→+22。"
+        }
+      ],
+      "inputsSha256": "ee4852a0809ff6028856dd9af10dfacf92fc5e283c75fa63eb3d01dc615bab92",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.05",
+        "bWalk": "0.035",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Elena": {
+      "id": "elena",
+      "slug": "elena",
+      "zh": "艾琳娜",
+      "en": "ELENA",
+      "summary": "蹲中脚第 21 帧至结束的身体受击判定前扩。",
+      "changes": [
+        {
+          "title": "Crouching Medium Kick",
+          "note": "蹲中脚第 21 帧至结束的身体受击判定前扩。"
+        },
+        {
+          "title": "Trunk Slap (→+Heavy Punch > Heavy Punch)",
+          "note": "仅第二击被防时增加 6 帧恢复，被防 -11→-17。"
+        },
+        {
+          "title": "Heavy Lynx Whirl (from Spinning Scythe) (→+Heavy Punch after Spinning Scythe)",
+          "note": "修正从 Spinning Scythe 派生重版后，恢复已结束仍可被处罚反击的问题。"
+        },
+        {
+          "title": "Medium Spinning Scythe (↓↙←+Medium Kick)",
+          "note": "中版末击命中站姿时横向吹飞距离缩短。"
+        }
+      ],
+      "inputsSha256": "0783827764f6577c2f4f8d7303cf05f7043939b73171db1dc933223564325618",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.048",
+        "bWalk": "0.033",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Sagat": {
+      "id": "sagat",
+      "slug": "sagat",
+      "zh": "沙加特",
+      "en": "SAGAT",
+      "summary": "OD 虎膝首个有效帧判定前扩，末击被蹲防 +1→+2，首击命中改为强制倒地。",
+      "changes": [
+        {
+          "title": "Overdrive Tiger Knee Crush (↓↘→+2 Kicks)",
+          "note": "OD 虎膝首个有效帧判定前扩，末击被蹲防 +1→+2，首击命中改为强制倒地。"
+        },
+        {
+          "title": "Super Art 1 Tiger Cannon (↓↘→↓↘→+Punch)",
+          "note": "SA1 攻击判定向后扩大，减少版边漏击。"
+        }
+      ],
+      "inputsSha256": "c7accfc2f4154a65332c16ac2749dfe551032906e4957911d6e7263de0bb6f0c",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.039",
+        "bWalk": "0.027",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.85"
+      }
+    },
+    "C.Viper": {
+      "id": "cviper",
+      "slug": "cviper",
+      "zh": "深红毒蛇",
+      "en": "C. VIPER",
+      "summary": "蹲中脚挥空恢复 17→19 帧。",
+      "changes": [
+        {
+          "title": "Drive Rush",
+          "note": "修正绿冲中以重拳输入 SA2 时先经过重 Thunder Dash 第 1 帧取消的问题。"
+        },
+        {
+          "title": "Crouching Medium Kick",
+          "note": "蹲中脚挥空恢复 17→19 帧。"
+        },
+        {
+          "title": "Overdrive Burning Kick (↓↘→+2 Kicks)",
+          "note": "OD 版调整碰撞判定与被防推开距离，减少换边。"
+        },
+        {
+          "title": "Overdrive Seismic Hammer (→↓↘+2 Punches)",
+          "note": "OD 版大跳取消窗口延长 3 帧。"
+        },
+        {
+          "title": "Normal/Overdrive Focus Force (↓↙←+K or 2 Kicks)",
+          "note": "普通和 OD 的一级版命中地面对手时，横向吹飞距离缩短。"
+        }
+      ],
+      "inputsSha256": "fbf29c5c93d41e5240c3852d38b67d0b637b71c3123b684d1528e5e2cc05af15",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.0452",
+        "bWalk": "0.031",
+        "fJump": "45 (4+38+3) / 49 (6+40+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3) / 49 (6+40+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Alex": {
+      "id": "alex",
+      "slug": "alex",
+      "zh": "阿里克斯",
+      "en": "ALEX",
+      "summary": "蓄力站重脚被防 +2→+3，踢腿受击判定从第 17 帧推迟至第 23 帧。",
+      "changes": [
+        {
+          "title": "Standing Heavy Kick (Hold)",
+          "note": "蓄力站重脚被防 +2→+3，踢腿受击判定从第 17 帧推迟至第 23 帧。"
+        },
+        {
+          "title": "Crouching Medium Punch",
+          "note": "蹲中拳可取消斗气迸发的时点从第 2 个有效帧提前到第 1 个。"
+        },
+        {
+          "title": "Overdrive Power Drop (→↘↓↙←+2 Punches when close and facing the opponent's back)",
+          "note": "OD 版处罚反击扣斗气 10000→11000。"
+        }
+      ],
+      "inputsSha256": "d2d5280fe6e32bbf4c11b6123662da9fab282ccaf27f5b6e9c60b41db6edb5e2",
+      "supplement": {
+        "health": "10500",
+        "fWalk": "0.042",
+        "bWalk": "0.027",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.85"
+      }
+    },
+    "Ingrid": {
+      "id": "ingrid",
+      "slug": "ingrid",
+      "zh": "英格丽德",
+      "en": "INGRID",
+      "summary": "蹲中脚命中 +1→+2。",
+      "changes": [
+        {
+          "title": "Crouching Medium Kick",
+          "note": "蹲中脚命中 +1→+2。"
+        },
+        {
+          "title": "Jumping Heavy Kick",
+          "note": "跳重脚接重脚的派生窗口延长 4 帧。"
+        },
+        {
+          "title": "Glowing Touch (1st Attack) (←+Medium Kick)",
+          "note": "第一击第 5～8 帧背后受击判定缩小。"
+        },
+        {
+          "title": "Glowing Touch (2nd Attack) (←+Medium Kick > Heavy Punch)",
+          "note": "第二击命中地面对手时吹飞时间延长。"
+        },
+        {
+          "title": "Luminous Uppercut (←+Heavy Punch > Heavy Punch)",
+          "note": "第二击前碰撞判定上扩，减少意外换边。"
+        },
+        {
+          "title": "Heavy Sun Shot (↓↘→+Heavy Punch)",
+          "note": "重版启动和飞行道具上升时攻击判定前扩。"
+        },
+        {
+          "title": "Overdrive Heavy Sun Shot (↓↘→+Medium Punch+Heavy Punch)",
+          "note": "OD 重版启动与上升时判定前扩，命中地面对手时横向吹飞距离缩短。"
+        },
+        {
+          "title": "Normal Sun Flare (Level 1) (↓↙←+Medium Punch or ↓↙←+Heavy Punch with no Sun Crests)",
+          "note": "普通一级首个有效帧判定前扩，有效帧 6→8。"
+        },
+        {
+          "title": "Normal Sun Flare (Level 2) (↓↙←+Heavy Punch with at least 1 Sun Crest)",
+          "note": "普通二级末击对空横向吹飞距离缩短。"
+        },
+        {
+          "title": "Overdrive Sun Flare (Level 1) (↓↙←+2 Punches with no Sun Crests)",
+          "note": "OD 一级末击对空横向吹飞距离缩短。"
+        },
+        {
+          "title": "Overdrive Sun Rise (↓↘→+2 Kicks)",
+          "note": "OD 版命中延长倒地时间，命中地面对手时横向吹飞更远。"
+        }
+      ],
+      "inputsSha256": "63b2e47f1d8a4c442c45cb8653c99a1cdc1e6fd7d9b290c8ce45a05d8d363e13",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.047",
+        "bWalk": "0.032",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Yasmine": {
+      "id": "yasmine",
+      "slug": "yasmine",
+      "zh": "亚思敏",
+      "en": "YASMINE",
+      "summary": "站重拳伤害 800→900，三击各 300。第二击打地面击退时间加 3 帧，被防推开更近。",
+      "changes": [
+        {
+          "title": "Heavy Boosted Alon (Modern Controls) (→+Attack during Daloy ng Tubig)",
+          "note": "修正现代模式斜下前加攻击无法使出重强化派生的问题。"
+        },
+        {
+          "title": "Standing Heavy Punch",
+          "note": "站重拳伤害 800→900，三击各 300。第二击打地面击退时间加 3 帧，被防推开更近。"
+        },
+        {
+          "title": "Standing Heavy Kick",
+          "note": "站重脚被防推开更远，脚部受击判定时间 12→10 帧。"
+        },
+        {
+          "title": "Tatlong Hiwa (Medium Punch > Medium Punch)",
+          "note": "中拳接中拳命中地面对手时吹飞时间延长。"
+        },
+        {
+          "title": "Kumbinasyong Pampabagsak (↓+Medium Kick > Heavy Kick)",
+          "note": "蹲中脚接重脚仅命中可取消，横向吹飞更远、时间更短，加 20% 连段修正。"
+        },
+        {
+          "title": "Light/Medium/Overdrive Boosted Daloy ng Tubig (↓↘→+Light, Medium, or 2 Punches)",
+          "note": "轻、中、OD 强化版连段中启动时碰撞判定上扩，减少穿过空中对手的情况。"
+        },
+        {
+          "title": "Normal/Overdrive Super Art 2-boosted Daloy ng Tubig (↓↘→+Light, Medium, or 2 Punches) Normal/Overdrive Super Art 2-boosted Alon (→+Punch during Daloy ng Tubig)",
+          "note": "SA2 期间该招首击扣斗气 200，处罚反击共 5200。普通/OD Alon 的斗气伤害改为 800/4800。"
+        },
+        {
+          "title": "Light Boosted Alon (→+Punch during Daloy ng Tubig)",
+          "note": "轻强化版命中吹飞时间延长，倒地时间缩短。"
+        },
+        {
+          "title": "Medium Boosted Alon (→+Punch during Daloy ng Tubig)",
+          "note": "中强化版命中触地反弹时间延长。"
+        },
+        {
+          "title": "Overdrive Boosted Alon (→+Punch during Overdrive Daloy ng Tubig)",
+          "note": "OD 强化版被防 -1→+1，扣斗气 5500→2000，被防增加震屏。"
+        },
+        {
+          "title": "Overdrive Talim ng Hangin (↓↙←+2 Punches)",
+          "note": "OD 版启动 20→17 帧。"
+        },
+        {
+          "title": "Overdrive Lipad ng Agila (→↓↘+2 Kicks)",
+          "note": "OD 版首击判定下扩，更容易命中低姿态。"
+        },
+        {
+          "title": "Linya ng Liwanag (←+2 Kicks during Nakatagong Lakas)",
+          "note": "启动 22→20 帧，长按仍为 22 帧，第二击被防 +1→+2，落地更靠近对手。"
+        }
+      ],
+      "inputsSha256": "cbb951ec6fe0c3da60fd9d17350fdcfe6a456e86a885f9da0c26099ac8d3e808",
+      "supplement": {
+        "health": "10000",
+        "fWalk": "0.049",
+        "bWalk": "0.034",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.8"
+      }
+    },
+    "Arjun": {
+      "id": "arjun",
+      "slug": "arjun",
+      "zh": "阿俊",
+      "en": "ARJUN",
+      "summary": "OD 版启动 17→15 帧。",
+      "changes": [
+        {
+          "title": "Jumping Light Kick",
+          "note": "跳轻脚身体受击判定下扩，扩大部分对飞行道具无敌。"
+        },
+        {
+          "title": "Light Arm of Justice (↓↘→+Light Punch)",
+          "note": "轻版加 20% 起手修正，被防造成的可回复伤害 500→300。"
+        },
+        {
+          "title": "Medium Arm of Justice (↓↘→+Medium Punch)",
+          "note": "中版加 20% 起手修正。"
+        },
+        {
+          "title": "Normal/Overdrive Breathing Ring (↓↘→+K or 2 Kicks)",
+          "note": "普通和 OD 版有效帧增加 5 帧。"
+        },
+        {
+          "title": "Overdrive Breathing Ring (↓↘→+2 Kicks)",
+          "note": "OD 版启动 17→15 帧。"
+        },
+        {
+          "title": "Indomitable Defense (↓↓+Heavy Kick)",
+          "note": "反击命中可回复伤害 1500→1000，被防扣斗气 5000→3000，枯竭时对应回复量同步下调。"
+        },
+        {
+          "title": "Super Art 2 Instant Oblivion (↓↙←↓↙←+Punch) Super Art 3/Critical Art Yaksha's Order (↓↘→↓↘→+Punch)",
+          "note": "修正 SA2、SA3 和 CA 连段专用判定无法击中被飞行道具吹飞的对手的问题。"
+        }
+      ],
+      "inputsSha256": "c169dc8349bbf2cd2ad995c036b71f6f22627e7ff9a45a3579cff2e45ac7591c",
+      "supplement": {
+        "health": "10500",
+        "fWalk": "0.0364",
+        "bWalk": "0.025",
+        "fJump": "45 (4+38+3)",
+        "bJump": "45 (4+38+3)",
+        "nJump": "45 (4+38+3)",
+        "throwRange": "0.85"
+      }
+    }
+  }
+}

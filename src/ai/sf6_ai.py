@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from src.ai import balance
 from src.ai.frame_data import find_characters, lookup_frame_data
 from src.config import AI_API_KEY, AI_BASE_URL, AI_ENABLED, AI_MODEL
 from src.http_policy import read_bytes, retry_delay
@@ -148,23 +149,32 @@ def load_sf6_knowledge() -> str:
 
 def _with_knowledge(base_prompt: str, question: str = "") -> str:
     blocks = [base_prompt + "\n\n" + COMMUNITY_MOVE_GLOSSARY]
-    knowledge = load_sf6_knowledge() if "Ken" in find_characters(question) else ""
-    if knowledge:
-        blocks.append(
-            "【已导入的《街霸6》肯备忘录（英格丽德版本）资料库。"
-            "涉及肯的连段、帧数、压起身、确反、特殊系统和斩杀时，请优先按资料库内容回答；"
-            "资料库未覆盖的内容再用通用 SF6 知识回答。】\n" + knowledge
-        )
-
+    names = find_characters(question)
+    details = balance.context(question, names)
+    if details:
+        blocks.append(details)
     try:
         frame_context = lookup_frame_data(question, max_chars=4800)
     except (OSError, KeyError, TypeError, ValueError):
         frame_context = ""
     if frame_context:
         blocks.append(
-            "【以下为本地 FAT 帧数资料，可能与当前版本有差异。"
-            "回答该问题时必须优先使用这些数据，不要自行编造帧数。】\n" + frame_context
+            "【优先使用官网帧表和调整说明。有效帧区间不等于持续帧数，区分普通、蓄力、派生和命中条件。"
+            "FAT 补充属性只作参考。】\n" + frame_context
         )
+    if "Ken" in names and not balance.patch_question(question):
+        knowledge = load_sf6_knowledge()
+        if knowledge:
+            tactics = any(term in question for term in ("连段", "压起身", "练习", "怎么练", "打法", "路线"))
+            frame_question = any(term in question for term in ("几帧", "帧数", "启动", "被防", "恢复", "确反"))
+            if frame_question or (frame_context and not tactics):
+                # Keep only the attribution. Old move values can contradict the current patch.
+                blocks.append("历史攻略仅列出处，本次帧数以官网为准。\n" + knowledge.splitlines()[0])
+            else:
+                blocks.append(
+                    "【肯的历史攻略（英格丽德版本），仅供练习思路参考。"
+                    "不得用旧数值覆盖官方资料或补全当前版本缺失的帧数。】\n" + knowledge
+                )
     return "\n\n".join(blocks)
 
 

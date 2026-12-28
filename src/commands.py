@@ -21,10 +21,9 @@ HELP = """街霸 6 · 指令
 /myid　查看自己的 ID
 /dashboard [ID 或 @群友]　战绩面板
 /card [ID 或 @群友]　攻防分析
-/weekly [页码]　查看本群周榜
-/weekrefresh　重新抓取周榜
+/weekly [页码]　查看本群周榜，每周首次查询时更新
 /ai 问题　结合战绩请教练分析
-/help　显示帮助
+/help　显示文字帮助，发送 /help 图片 查看指令图
 
 查询时省略 ID 即可查看自己。直接 @我 也能聊天。"""
 
@@ -36,7 +35,16 @@ def action(msg):
     parts = text[1:].split(maxsplit=1)
     if not parts or parts[0].lower() not in COMMANDS:
         return "", ""
-    return parts[0].lower(), parts[1].strip() if len(parts) > 1 else ""
+    cmd = parts[0].lower()
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    if cmd == "help" and arg == "图片":
+        return "help_image", ""
+    # The QQ command picker may already have inserted the slash command before a paste.
+    if cmd in ("bind", "dashboard", "card", "weekly"):
+        repeated = arg.split(maxsplit=1)
+        if len(repeated) == 2 and repeated[0].lower() == "/" + cmd:
+            arg = repeated[1]
+    return cmd, arg
 
 
 class RecentChat:
@@ -61,6 +69,12 @@ class RecentChat:
 
 class Charts:
     """Lazy imports keep non-image commands usable if a font or imaging dependency is missing."""
+
+    @staticmethod
+    async def guide():
+        from src.charts.help_renderer import render_guide
+
+        return await render_guide()
 
     @staticmethod
     async def dashboard(data):
@@ -129,6 +143,8 @@ class Commands:
         user = self.member(msg)
         if cmd == "help":
             return ("群聊中请先 @机器人，再输入指令。\n" if self.official else "") + HELP
+        if cmd == "help_image":
+            return await self.charts.guide()
         if cmd == "bind":
             if not valid_player_id(arg) or msg.target:
                 return "请输入十位数字玩家 ID，例如 /bind 1234567890。"
@@ -154,7 +170,7 @@ class Commands:
             if msg.direct:
                 return "周榜按群统计，请在群里 @我 后发送 /weekly。"
             if arg and (cmd == "weekrefresh" or not re.fullmatch("[1-9][0-9]{0,2}", arg)):
-                return "周榜页码请使用正整数，例如 /weekly 2。刷新请使用 /weekrefresh。"
+                return "周榜页码请使用正整数，例如 /weekly 2。"
             week, group = current_week_id(), self.room(msg)
             entries, note = await self._board(week, group, transport, cmd == "weekrefresh")
             return await self.charts.weekly(week, group, entries, note, number=int(arg or 1))
@@ -216,7 +232,7 @@ class Commands:
         # Readers join a pending refresh. A refresh that arrives after a reader
         # must commit last, even when the earlier request was much slower.
         task = self._boards.get((group, week, True)) or self._boards.get(key)
-        if task is None:
+        if task is None or task.done():
             previous = self._boards.get((group, week, False))
 
             async def load():
@@ -228,7 +244,8 @@ class Commands:
             self._boards[key] = task
 
             def done(fut):
-                self._boards.pop(key, None)
+                if self._boards.get(key) is fut:
+                    self._boards.pop(key, None)
                 if not fut.cancelled():
                     fut.exception()
 
@@ -250,13 +267,17 @@ class Commands:
 
     async def _build(self, week, group, transport, refresh):
         members = await self._members(group, transport)
+        saved = await self.db.weekly(week, group)
         current = [
             row
-            for row in await self.db.weekly(week, group)
+            for row in saved
             if row["qq_id"] in members and members[row["qq_id"]][0] == row["sf6_id"]
         ]
         note = ""
-        if refresh or not current or len(current) != len(members):
+        # New bindings wait for the next snapshot. Removed or changed bindings are never shown.
+        if saved and not current and not refresh:
+            raise UserError("本周快照中没有当前绑定的成员，新绑定会在下次更新时显示。")
+        if refresh or not saved:
             snapshot, failed = await self._snapshot(members, refresh)
             # Network calls can take minutes. Revalidate the group, including the
             # live OneBot roster, before responding even with an older snapshot.

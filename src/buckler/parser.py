@@ -17,45 +17,7 @@ from src.buckler.models import (
     TechStats,
 )
 from src.buckler.ranks import character_key, rank_description, rank_values
-
-CHAR_CN = {
-    "Ryu": "隆",
-    "Luke": "卢克",
-    "Ken": "肯",
-    "Chun-Li": "春丽",
-    "Guile": "古烈",
-    "Blanka": "布兰卡",
-    "Zangief": "桑吉尔夫",
-    "Dhalsim": "达尔西姆",
-    "E.Honda": "本田",
-    "Dee Jay": "迪杰",
-    "Kimberly": "金佰莉",
-    "Jamie": "杰米",
-    "Manon": "曼侬",
-    "Marisa": "玛丽莎",
-    "JP": "JP",
-    "Juri": "朱莉",
-    "Cammy": "嘉米",
-    "Lily": "莉莉",
-    "Rashid": "拉希德",
-    "A.K.I.": "阿鬼",
-    "Ed": "爱德",
-    "Akuma": "豪鬼",
-    "M.Bison": "维嘉",
-    "M. Bison": "维嘉",
-    "Terry": "特瑞",
-    "Mai": "舞",
-    "Elena": "艾琳娜",
-    "Sagat": "沙加特",
-    "Yasmine": "亚斯敏",
-    "C.Viper": "深红毒蛇",
-    "Ingrid": "英格丽德",
-    "Alex": "阿历克斯",
-    "Oro": "欧罗",
-    "Rose": "罗斯",
-    "Edmond Honda": "本田",
-    "Any": "总计",
-}
+from src.characters import CHAR_CN as CHAR_CN, display_name
 
 _CST = timezone(timedelta(hours=8))
 
@@ -80,6 +42,13 @@ class _Next(HTMLParser):
 
 
 def next_data(html):
+    # A client-side navigation returns the page props directly. Reject unrelated
+    # JSON (notably the public fighter card) before looking for embedded HTML.
+    if html.lstrip("\ufeff \t\r\n").startswith("{"):
+        result = json.loads(html.lstrip("\ufeff"))
+        if result.get("__N_SSP") is True and isinstance(result.get("pageProps"), dict):
+            return result
+        return None
     parser = _Next()
     parser.feed(html)
     if not parser.chunks:
@@ -106,7 +75,7 @@ def _num(raw):
 
 def _character(value):
     name = str(value or "")[:48]
-    return CHAR_CN.get(name, name)
+    return display_name(name)
 
 
 def _any(item, prefix=""):
@@ -117,8 +86,46 @@ def _any(item, prefix=""):
     )
 
 
+def _document_props(raw):
+    raw = _mapping(raw)
+    if "pageProps" in raw:
+        if "props" in raw or raw.get("__N_SSP") is not True:
+            return {}
+        return _mapping(raw["pageProps"])
+    return _mapping(_mapping(raw.get("props")).get("pageProps"))
+
+
+def access_status(raw):
+    """HTTP 200 can still be a sign-in, denial or rate-limit document."""
+    common = _mapping(_document_props(raw).get("common"))
+    code = common.get("statusCode")
+    if code in (401, 403, 429):
+        return code
+    if _mapping(raw).get("page") in ("/profile/auth", "/auth/login", "/auth/loginep"):
+        return 401
+    # Older responses omit loginUser. Absence alone does not indicate a logged-out visitor.
+    if common.get("loginUser", True) is None or common.get("loginUser") is False:
+        return 401
+    return None
+
+
 def page_props(raw):
-    return _mapping(_mapping(_mapping(raw).get("props")).get("pageProps"))
+    props = _document_props(raw)
+    common = _mapping(props.get("common"))
+    if access_status(raw) or common.get("isError") or common.get("statusCode", 200) != 200:
+        return {}
+    return props
+
+
+def profile_matches(raw, sid, *, allow_legacy=False):
+    """Check every target ID. common.loginUser identifies the viewer, not the fighter."""
+    props = page_props(raw)
+    player = _mapping(_mapping(props.get("fighter_banner_info")).get("personal_info"))
+    ids = (props.get("sid"), player.get("short_id"), _mapping(_mapping(raw).get("query")).get("sid"))
+    present = [value for value in ids if value is not None]
+    if not present:
+        return allow_legacy and "props" in _mapping(raw)
+    return all(str(value) == str(sid) for value in present)
 
 
 def _times(play):
@@ -180,9 +187,9 @@ def _add_rank(by_name, name, league):
 
 def merge_season(data, past):
     """Keep current usage and wins. Only compare rank data for current characters."""
-    old = {c.name: c for c in past.characters}
+    old = {display_name(c.name): c for c in past.characters}
     for char in data.characters:
-        prev = old.get(char.name)
+        prev = old.get(display_name(char.name))
         if prev and rank_values(prev.rank) > rank_values(char.rank):
             char.rank, char.league_points = prev.rank, prev.league_points
             data.rank_history = True
@@ -279,9 +286,8 @@ def parse_profile(raw, sf6_id):
     name = player.get("fighter_id")
     if not play or not isinstance(name, str) or not name.strip():
         return None
-    for sid in (player.get("short_id"), _mapping(raw.get("query")).get("sid")):
-        if sid is not None and str(sid) != str(sf6_id):
-            return None
+    if not profile_matches(raw, sf6_id, allow_legacy=True):
+        return None
     stats = _mapping(play.get("battle_stats"))
     return PlayerData(
         username=name[:80],

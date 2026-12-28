@@ -74,5 +74,6 @@ data/.sf6-*.tmp
 /dash*.html
 
 data/buckler_session/
+data/buckler_view/
 data/_profile_chunk.js
 data/_chunk.js

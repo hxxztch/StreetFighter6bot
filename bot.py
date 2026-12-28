@@ -16,15 +16,15 @@ from src.service import run
 
 def _check(settings):
     from src.ai.sf6_ai import valid_ai_url
+    from src.buckler.browser import session_status
     from src.buckler.client import _valid_base
 
     print("接入模式", settings.transport)
-    print(
-        "战绩配置",
-        "文件就绪，未联网校验"
-        if config.BUCKLER_COOKIE_FILE.is_file() and _valid_base(config.BUCKLER_BASE_URL)
-        else "请检查 Buckler 地址和会话文件",
-    )
+    try:
+        status = session_status(config.BUCKLER_COOKIE_FILE) if _valid_base(config.BUCKLER_BASE_URL) else "请检查 Buckler 地址"
+    except UserError as exc:
+        status = str(exc)
+    print("战绩配置", status)
     print(
         "AI 配置",
         "已有配置，未调用" if config.AI_ENABLED and valid_ai_url(config.AI_BASE_URL) else "不可用",

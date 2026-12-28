@@ -68,6 +68,9 @@ _COUNTS = {
     "queue_full",
     "paused",
     "media_blocked",
+    "image_ready",
+    "image_uploaded",
+    "image_delivered",
     "expired",
     "duplicate",
     "error",
@@ -376,7 +379,7 @@ class Dispatcher:
                 if not await self.app.db.claim(key):
                     self.health.counts["duplicate"] += 1
                     continue
-                media = cmd in ("weekly", "weekrefresh", "card", "dashboard")
+                media = cmd in ("weekly", "weekrefresh", "card", "dashboard", "help_image")
                 if self.can_reply and not self.can_reply(msg, media=media):
                     if media and self.can_reply(msg, media=False):
                         await self._deliver(msg, self._media_notice())
@@ -429,8 +432,10 @@ class Dispatcher:
             self.health.counts["expired"] += 1
             return
         if isinstance(reply, (Path, bytes)):
+            self.health.counts["image_ready"] += 1
             try:
                 await self.link.send_image(msg, reply)
+                self.health.counts["image_delivered"] += 1
             except UploadDenied:
                 # This is still the first passive reply. Never fall back after a message submission.
                 await self.link.send_text(msg, self._media_notice())

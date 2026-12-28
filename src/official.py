@@ -32,10 +32,12 @@ GROUP_AND_C2C = 1 << 25
 MENTION = re.compile(r"<@!?([A-Za-z0-9_-]{1,128})>")
 
 
-def _expiry(value, direct):
+def _expiry(value, direct, *, replayed=False):
     # The official passive-reply window starts at the original event, including replays.
     now = time.time()
     try:
+        if isinstance(value, bool):
+            raise ValueError()
         if isinstance(value, str) and not value.isdigit():
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
             if parsed.tzinfo is None:
@@ -46,13 +48,15 @@ def _expiry(value, direct):
             if sent > 10**11:
                 sent /= 1000
         if not math.isfinite(sent):
-            sent = now
+            raise ValueError()
     except (TypeError, ValueError, OverflowError, OSError):
+        if replayed:
+            return None
         sent = now
     return min(now, sent) + (3600 if direct else 300)
 
 
-def parse_event(kind, data, *, full=False, self_id=""):
+def parse_event(kind, data, *, full=False, self_id="", replayed=False):
     direct = kind == "C2C_MESSAGE_CREATE"
     at = kind == "GROUP_AT_MESSAGE_CREATE"
     if not (direct or at or (full and kind == "GROUP_MESSAGE_CREATE")):
@@ -116,7 +120,9 @@ def parse_event(kind, data, *, full=False, self_id=""):
     if ambiguous or len(targets) > 1:
         text += " @多人"
     nick = author.get("member_nickname") or author.get("username") or author.get("nickname") or ""
-    expires = _expiry(data.get("timestamp"), direct)
+    expires = _expiry(data.get("timestamp"), direct, replayed=replayed)
+    if expires is None:
+        return None
     return Message(
         dest,
         sender,
@@ -157,10 +163,11 @@ async def _request(client, method, url, timeout, **kwargs):
 class OfficialAPI:
     """An access token belongs to this app only. Do not share cookies with other clients."""
 
-    def __init__(self, app_id, secret, client):
+    def __init__(self, app_id, secret, client, *, counters=None):
         self._app_id = app_id
         self._secret = secret
         self.client = client
+        self.counters = counters
         self._token = ""
         self._until = 0.0
         self._expires = 0.0
@@ -339,8 +346,10 @@ class OfficialAPI:
             msg, "files", {"file_type": 1, "srv_send_msg": False, "file_data": await encoded_image(path)}
         )
         info = result.get("file_info")
-        if not isinstance(info, str) or not info:
+        if not isinstance(info, str) or not info.strip():
             raise DeliveryError("image_upload_unconfirmed")
+        if self.counters is not None:
+            self.counters["image_uploaded"] += 1
         await self._reply(msg, {"content": " ", "msg_type": 7, "media": {"file_info": info}})
 
 
@@ -455,7 +464,7 @@ class Gateway:
                     continue
                 msg = None
                 if emit is not None and not probe:
-                    msg = parse_event(kind, data, full=self.full, self_id=self.self_id)
+                    msg = parse_event(kind, data, full=self.full, self_id=self.self_id, replayed=not online)
                 if online:
                     if msg:
                         emit(msg)

@@ -10,6 +10,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
 
 from src.ai.sf6_ai import ModelClient
+from src.buckler.browser import BrowserProfiles
 from src.buckler.client import BucklerClient, PlayerService
 from src.commands import Commands
 from src.database import db
@@ -65,11 +66,17 @@ async def run(settings, health, *, probe=False, observe=False, storage=db):
             api = OfficialAPI(
                 settings.app_id, settings.secret, await resources.enter_async_context(client())
             )
+            if serve_messages:
+                api.counters = health.counts
         app = None
         if serve_messages:
             admission = Admission(await storage.recent_messages())
-            upstream = BucklerClient(await resources.enter_async_context(client()))
-            players = PlayerService(upstream, storage)
+            # Only the official server can renew a live session. Never launch a login browser here.
+            upstream = BucklerClient(await resources.enter_async_context(client()), rotate=True)
+            # No browser process is started until the owner has verified this route.
+            browser = BrowserProfiles()
+            resources.push_async_callback(browser.close)
+            players = PlayerService(upstream, storage, live=True, browser=browser)
             resources.push_async_callback(players.close)
             model = ModelClient(await resources.enter_async_context(client()))
             app = Commands(settings, storage, players, model=model)

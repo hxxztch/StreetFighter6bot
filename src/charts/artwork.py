@@ -3,67 +3,23 @@
 import csv
 import hashlib
 import logging
-import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
+from src.characters import ROSTER, resolve
 from src.messaging import UserError
 
 ASSETS = Path(__file__).with_name("assets")
 _LOG = logging.getLogger(__name__)
 _NAVY = "#081126"
-_PUNCTUATION = str.maketrans("", "", " .-_·")
 _IMAGE_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
-
-# Official page slug -> in-game names, including spellings used in older Buckler caches.
-_NAMES = {
-    "ryu": "隆",
-    "luke": "卢克 盧克",
-    "jamie": "杰米 傑米",
-    "chunli": "春丽 春麗",
-    "guile": "古烈 古列",
-    "kimberly": "金佰莉 金伯莉",
-    "juri": "朱莉 韩蛛俐 韓蛛俐 蛛俐",
-    "ken": "肯",
-    "blanka": "布兰卡 布蘭卡",
-    "dhalsim": "达尔西姆 達爾西姆",
-    "ehonda": "本田 埃德蒙本田 EdmondHonda Honda",
-    "deejay": "迪杰 迪傑",
-    "manon": "曼侬 曼儂",
-    "marisa": "玛丽莎 瑪麗莎",
-    "jp": "JP",
-    "zangief": "桑吉尔夫 桑吉爾夫 桑吉夫",
-    "lily": "莉莉",
-    "cammy": "嘉米 卡米",
-    "rashid": "拉希德",
-    "aki": "阿鬼",
-    "ed": "爱德 愛德 艾德",
-    "gouki_akuma": "豪鬼 Akuma Gouki",
-    "vega_mbison": "维加 维嘉 維加 維嘉 MBison Bison Vega",
-    "terry": "特瑞 泰瑞",
-    "mai": "舞 不知火舞 MaiShiranui",
-    "elena": "艾琳娜 埃琳娜",
-    "sagat": "沙加特 萨加特",
-    "cviper": "深红毒蛇 深紅毒蛇 CrimsonViper",
-    "alex": "阿里克斯 阿历克斯 亚历克斯 亞歷克斯",
-    "ingrid": "英格丽德 英格麗德",
-    "yasmine": "亚思敏 亚斯敏",
-    "arjun": "阿俊",
-    "tifa": "蒂法 蒂法洛克哈特 TifaLockhart",
-}
-
-
-def _key(value):
-    return unicodedata.normalize("NFKC", value).casefold().translate(_PUNCTUATION)
-
-
-_ALIASES = {_key(name): slug for slug, names in _NAMES.items() for name in (slug, *names.split())}
 
 
 def fighter(name):
-    return _ALIASES.get(_key(name)) if isinstance(name, str) and len(name) <= 64 else None
+    char = resolve(name)
+    return char.slug if char else None
 
 
 @lru_cache(maxsize=72)
@@ -194,7 +150,7 @@ def check_assets():
     except (OSError, UnicodeError, KeyError, csv.Error):
         raise UserError("请检查角色图清单 assets/SOURCES.csv。") from None
     # The manifest cannot direct the checker to a path outside our own roster.
-    files = [f"characters/{slug}.{ext}" for slug in _NAMES for ext in ("jpg", "png")]
+    files = [f"characters/{char.slug}.{ext}" for char in ROSTER.values() for ext in ("jpg", "png")]
     for name in ["stage.jpg", *files]:
         try:
             valid = hashlib.sha256((ASSETS / name).read_bytes()).hexdigest() == expected.get(name)

@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from src.buckler.ranks import _lp_to_tier, character_key, label_for, rank_values
+from src.characters import display_name
 
 CST = timezone(timedelta(hours=8))
 
@@ -40,7 +41,7 @@ def top_character(data):
     best = max(data.characters, key=character_key)
     mr, points = rank_values(best.rank)
     return {
-        "name": best.name,
+        "name": display_name(best.name),
         "rank": best.rank,
         "label": label_for(best.rank),
         "score": points * (100 if mr else 1),
@@ -75,6 +76,7 @@ def build_leaderboard(current_snapshot, prev_snapshot):
         entries.append(
             {
                 **entry,
+                "character": display_name(entry.get("character", "")),
                 "rank": rank,
                 "unit": unit,
                 "rank_delta": rank_delta,
