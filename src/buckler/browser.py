@@ -182,7 +182,7 @@ def enable_session(payload, marker, previous):
         if len(payload) > _LIMIT:
             return False
         data = parser.next_data(payload.decode("utf-8"))
-        sid = str(parser.page_props(data).get("sid", ""))
+        sid = parser.player_id_text(parser.page_props(data).get("sid"))
         if not verify_document(sid, payload):
             return False
         return write_header(Path(marker), "webview2-" + uuid4().hex, previous)
@@ -190,21 +190,79 @@ def enable_session(payload, marker, previous):
         return False
 
 
-async def login_in_window(*, state=STATE, cancelled=None):
-    """The user signs in within the app profile. Neither passwords nor cookies are exported."""
+async def _check_profile(state, sid):
+    """Load a fresh official profile in a sibling view without navigating the owner's tab."""
+    if not isinstance(sid, str) or not re.fullmatch("[0-9]{10}", sid):
+        raise ValueError("invalid_profile")
+    probe = await _launch("verify", state / "account")
+    try:
+        probe.stdin.write(("profile " + sid + "\n").encode("ascii"))
+        await probe.stdin.drain()
+        return await asyncio.wait_for(_packet(probe.stdout), 24)
+    finally:
+        await _close(probe)
+
+
+async def _login_exchange(proc, state, previous, cancelled):
     marker = state / "browser.enabled"
-    previous = identity(marker)
+
+    def stopped():
+        return cancelled is not None and cancelled.is_set()
+
+    async def notify(message):
+        proc.stdin.write(message + b"\n")
+        await proc.stdin.drain()
+
+    while not stopped():
+        code, selected = await _packet(proc.stdout)
+        if code != 202 or not re.fullmatch(rb"[0-9]{10}", selected) or stopped():
+            return False
+        sid = selected.decode("ascii")
+        try:
+            status, data = await _check_profile(state, sid)
+        except (asyncio.TimeoutError, EOFError, OSError, ValueError, UserError):
+            status, data = 503, b""
+        if stopped():
+            return False
+        if status != 200 or not verify_document(sid, data):
+            reason = {401: b"login", 403: b"denied", 429: b"limited", 302: b"redirect",
+                      200: b"mismatch", 404: b"missing", 422: b"invalid"}.get(status, b"unavailable")
+            await notify(reason)
+            continue
+        # The owner may have left the page or closed the window during the read.
+        await notify(b"ready")
+        check, current = await _packet(proc.stdout)
+        if stopped():
+            return False
+        if check != 204 or current != selected:
+            await notify(b"changed")
+            continue
+        if not enable_session(data, marker, previous):
+            fresh = identity(marker)
+            await notify(b"storage" if fresh == previous else b"changed")
+            previous = fresh
+            continue
+        # Only a successfully committed generation may dismiss the owner's window.
+        try:
+            await notify(b"saved")
+        except OSError:
+            pass
+        return True
+    return False
+
+
+async def login_in_window(*, state=STATE, cancelled=None):
+    """Keep the same login page open across failed checks until the user cancels."""
+    previous = identity(state / "browser.enabled")
     proc = await _launch("login", state / "account")
     try:
-        result = asyncio.create_task(_packet(proc.stdout))
+        result = asyncio.create_task(_login_exchange(proc, state, previous, cancelled))
         try:
             while not result.done():
                 await asyncio.wait([result], timeout=0.3)
                 if cancelled and cancelled.is_set():
                     return False
-            status, data = result.result()
-            return (status == 200 and not (cancelled and cancelled.is_set())
-                    and enable_session(data, marker, previous))
+            return result.result()
         finally:
             if not result.done():
                 result.cancel()

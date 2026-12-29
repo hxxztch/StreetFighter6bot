@@ -24,6 +24,7 @@ internal sealed class BucklerView : Form
     readonly string folder;
     readonly bool login;
     string target;
+    string selected;
     bool confirming;
     string blockedHost;
     TaskCompletionSource<int> pending;
@@ -33,7 +34,7 @@ internal sealed class BucklerView : Form
     static void Main(string[] args)
     {
         if (args.Length != 2 || !Path.IsPathRooted(args[1]) ||
-            !Regex.IsMatch(args[0], @"\A(?:login|serve)\z")) return;
+            !Regex.IsMatch(args[0], @"\A(?:login|verify|serve)\z")) return;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new BucklerView(args[0], args[1]));
@@ -70,6 +71,7 @@ internal sealed class BucklerView : Form
         Controls.Add(view);
         Controls.Add(top);
         if (!login) WindowState = FormWindowState.Minimized;
+        if (mode == "verify") { ShowInTaskbar = false; Opacity = 0; }
         Shown += Start;
         FormClosing += delegate {
             if (pending != null) pending.TrySetResult(503);
@@ -106,8 +108,7 @@ internal sealed class BucklerView : Form
             core.SourceChanged += (s, e) => ShowLocation();
             if (login) {
                 core.Navigate(Origin + "/6/buckler");
-                // The owner may close the Tk launcher or its pipe during sign-in.
-                await Task.Run(() => { try { input.ReadByte(); } catch (IOException) { } });
+                await WaitForConfirmation();
                 if (!IsDisposed) Close();
                 return;
             }
@@ -209,7 +210,8 @@ internal sealed class BucklerView : Form
         const character = x => pick(x, ['character_id','character_name']);
         if (p.play && Object.keys(p.play).length && personal?.fighter_id) {
             info.fighter_banner_info = {
-                personal_info: pick(personal, ['fighter_id','short_id','platform_name']),
+                personal_info: {...pick(personal, ['fighter_id','platform_name']),
+                    short_id:personal.short_id == null ? undefined : String(personal.short_id)},
                 favorite_character_name:banner.favorite_character_name,
                 favorite_character_league_info:banner.favorite_character_league_info
                     ? rank(banner.favorite_character_league_info) : null
@@ -241,7 +243,8 @@ internal sealed class BucklerView : Form
         }
         if (Array.isArray(p.replay_list)) {
             info.replay_list = rows(p.replay_list).map(r => {
-                const side = x => ({player:{short_id:x?.player?.short_id, fighter_id:x?.player?.fighter_id},
+                const side = x => ({player:{short_id:x?.player?.short_id == null ? undefined : String(x.player.short_id),
+                    fighter_id:x?.player?.fighter_id},
                     character_name:x?.character_name, round_results:x?.round_results});
                 return {replay_id:r.replay_id, uploaded_at:r.uploaded_at, replay_battle_type_name:r.replay_battle_type_name,
                     player1_info:side(r.player1_info), player2_info:side(r.player2_info)};
@@ -259,46 +262,56 @@ internal sealed class BucklerView : Form
         return core.Source == url && json != "null" ? json : null;
     }
 
-    async void Confirm(object sender, EventArgs args)
+    void Confirm(object sender, EventArgs args)
     {
-        if (confirming) return;
+        if (confirming || view.CoreWebView2 == null) return;
+        selected = view.CoreWebView2.Source;
+        Match match = Profile.Match(selected);
+        if (!match.Success) { ShowLocation(); return; }
         confirming = true;
+        view.Enabled = false;
         enable.Enabled = false;
-        try {
-            string url = view.CoreWebView2.Source;
-            Match match = Profile.Match(url);
-            if (match.Success) {
-                // Next.js may have changed the page without replacing the original document.
-                // An explicit confirmation must read a fresh response for the selected URL.
-                notice.Text = "正在从官网核对所选资料…";
-                var completed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-                EventHandler<CoreWebView2NavigationCompletedEventArgs> loaded = (s, e) =>
-                    completed.TrySetResult(e.IsSuccess ? e.HttpStatusCode : 0);
-                var browser = view.CoreWebView2;
-                browser.NavigationCompleted += loaded;
-                try {
-                    browser.Reload();
-                    await Task.WhenAny(completed.Task, Task.Delay(16000));
-                } finally { if (!IsDisposed) browser.NavigationCompleted -= loaded; }
-                if (!completed.Task.IsCompleted || completed.Task.Result != 200 || IsDisposed)
-                    throw new InvalidOperationException();
-                string json = await ReadDocument(url);
-                if (!String.IsNullOrEmpty(json)) {
-                    var serializer = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = MaxBytes };
-                    var raw = serializer.DeserializeObject(json) as System.Collections.Generic.Dictionary<string,object>;
-                    var props = raw["pageProps"] as System.Collections.Generic.Dictionary<string,object>;
-                    if (props.ContainsKey("play") && (string)props["sid"] == match.Groups[1].Value) {
-                        Send(200, json);
-                        Close();
-                        return;
-                    }
+        enable.Text = "正在核对…";
+        notice.Text = "正在读取所选玩家的战绩，当前资料页会保持打开。";
+        try { Send(202, match.Groups[1].Value); }
+        catch (IOException) { Close(); }
+    }
+
+    async Task WaitForConfirmation()
+    {
+        var reader = new StreamReader(input, Encoding.ASCII, false);
+        while (!IsDisposed) {
+            string result = await Task.Run(() => reader.ReadLine());
+            if (result == null || IsDisposed) return;
+            if (!confirming) continue;
+            if (result == "ready") {
+                Match match = Profile.Match(view.CoreWebView2.Source);
+                if (match.Success && selected == view.CoreWebView2.Source) {
+                    Send(204, match.Groups[1].Value);
+                } else {
+                    Send(409, "");
                 }
+                continue;
             }
-        } catch { }
-        confirming = false;
-        if (!IsDisposed) {
-            notice.Text = "还未读取到匹配的战绩。请点官网「资料」，并确认当前页面加载完成。";
+            if (result == "saved") return;
+
+            // The owner stays on the same document. Only their next click can submit again.
+            confirming = false;
+            view.Enabled = true;
+            enable.Text = "重新验证";
             enable.Enabled = Profile.IsMatch(view.CoreWebView2.Source);
+            switch (result) {
+                case "login": notice.Text = "官网需要登录。请在此窗口完成登录，再打开「资料」验证。"; break;
+                case "denied": notice.Text = "官网拒绝读取（403）。已保留当前页，请先确认官网访问权限。"; break;
+                case "limited": notice.Text = "官网暂时限制访问（429）。已保留当前页，请稍后再验证。"; break;
+                case "redirect": notice.Text = "资料读取遇到跳转。请确认此页仍已登录并显示战绩。"; break;
+                case "missing": notice.Text = "未找到所选玩家的资料。请核对当前资料页。"; break;
+                case "storage": notice.Text = "已读到资料，但保存失败。请检查目录写入权限，再点重新验证。"; break;
+                case "changed": notice.Text = "所选资料或登录状态已变化。请确认当前页面后重新验证。"; break;
+                case "mismatch": notice.Text = "还未读取到匹配的战绩。已保留本页，请核对玩家后重新验证。"; break;
+                case "invalid": notice.Text = "未读到完整的战绩数据。已保留本页，加载完成后可重新验证。"; break;
+                default: notice.Text = "读取暂时失败。已保留本页，请检查连接后重新验证。"; break;
+            }
         }
     }
 

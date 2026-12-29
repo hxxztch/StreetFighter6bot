@@ -117,6 +117,13 @@ def page_props(raw):
     return props
 
 
+def player_id_text(value):
+    """WebView2 can represent a JSON integer above Int32.MaxValue as an integral double."""
+    if type(value) is float and 0 <= value < 10**10 and value.is_integer():
+        return str(int(value))
+    return str(value) if type(value) in (int, str) else ""
+
+
 def profile_matches(raw, sid, *, allow_legacy=False):
     """Check every target ID. common.loginUser identifies the viewer, not the fighter."""
     props = page_props(raw)
@@ -125,7 +132,7 @@ def profile_matches(raw, sid, *, allow_legacy=False):
     present = [value for value in ids if value is not None]
     if not present:
         return allow_legacy and "props" in _mapping(raw)
-    return all(str(value) == str(sid) for value in present)
+    return all(player_id_text(value) == str(sid) for value in present)
 
 
 def _times(play):
@@ -304,9 +311,9 @@ def parse_profile(raw, sf6_id):
 
 def parse_match(row, sid):
     a, b = _mapping(row.get("player1_info")), _mapping(row.get("player2_info"))
-    if str(_mapping(a.get("player")).get("short_id")) == sid:
+    if player_id_text(_mapping(a.get("player")).get("short_id")) == sid:
         user, rival = a, b
-    elif str(_mapping(b.get("player")).get("short_id")) == sid:
+    elif player_id_text(_mapping(b.get("player")).get("short_id")) == sid:
         user, rival = b, a
     else:
         return None

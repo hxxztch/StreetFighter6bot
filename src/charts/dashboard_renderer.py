@@ -26,12 +26,15 @@ def _time(sec):
     return f"{m} 分" if m else ("不足 1 分" if sec else "—")
 
 
-def _summary(page, stats):
+def _summary(page, stats, activity=0):
     block = page.block(166)
+    total = stats["total_games"]
+    # Activity counts and character win records can cover different sets of battles.
+    reported = total or activity
     columns = [
-        ("综合胜率", stats["overall_wr"]),
-        ("总场次", f"{stats['total_games']:,}"),
-        ("总胜场", f"{stats['total_wins']:,}"),
+        ("综合胜率", stats["overall_wr"] if total else "—"),
+        ("统计场次" if activity and not total else "总场次", f"{reported:,}" if reported else "—"),
+        ("总胜场", f"{stats['total_wins']:,}" if total else "—"),
         ("近期胜率", stats["recent_wr"]),
     ]
     for i, (label, value) in enumerate(columns):
@@ -39,8 +42,6 @@ def _summary(page, stats):
         if i:
             block.rect(51 + 245 * i, 36, 2, 95, LINE)
         block.text(center, 45, label, 29, MUTED, "bold", "center")
-        if not stats["total_games"] and i < 3:
-            value = "—"
         block.text(
             center,
             104,
@@ -170,8 +171,10 @@ def dashboard(data):
     main = max(data.characters, key=lambda ch: ch.usage_count, default=None)
     page = player_page(data, 0, "战绩总览", (main.name,) if main else ())
     stats = analyze(data)
-    _summary(page, stats)
-    if stats["total_games"] and data.tech_stats.games_played not in (0, stats["total_games"]):
+    _summary(page, stats, data.tech_stats.games_played)
+    if not stats["total_games"] and data.tech_stats.games_played:
+        page.note("官网未提供角色胜负明细。统计场次来自对战记录，胜场与综合胜率暂缺。")
+    elif stats["total_games"] and data.tech_stats.games_played not in (0, stats["total_games"]):
         page.note("胜率按角色对局统计，场均技术另按对战记录统计。")
     _characters(page, data)
     _recent(page, data)
