@@ -266,16 +266,19 @@ class OfficialAPI:
             raise StopService("gateway_invalid_origin") from None
         return url
 
+    def reply_delay(self, msg, *, media=False):
+        """Seconds before a new message can be submitted. Never resubmit a failed one."""
+        now = time.monotonic()
+        until = max(self._send_until, self._hold.get((msg.direct, msg.group, "messages"), 0))
+        if now >= self._until and now < self._cool_until and not self._lock.locked():
+            until = max(until, self._cool_until)
+        if media:
+            until = max(until, self._hold.get((msg.direct, msg.group, "files"), 0))
+        return max(0, until - now)
+
     def can_reply(self, msg, *, media=False):
         """Preflight before spending resources or changing state during a known pause."""
-        now = time.monotonic()
-        if now < self._send_until:
-            return False
-        if now >= self._until and now < self._cool_until and not self._lock.locked():
-            return False
-        if now < self._hold.get((msg.direct, msg.group, "messages"), 0):
-            return False
-        return not media or now >= self._hold.get((msg.direct, msg.group, "files"), 0)
+        return not self.reply_delay(msg, media=media)
 
     def _check_send(self, msg, *, media):
         if not self.can_reply(msg, media=media):
@@ -332,7 +335,9 @@ class OfficialAPI:
         return data
 
     async def _reply(self, msg, payload):
-        data = await self._post(msg, "messages", dict(payload, msg_id=msg.message_id, msg_seq=1))
+        if type(msg.reply_seq) is not int or not 1 <= msg.reply_seq <= 5:
+            raise DeliveryError("invalid_reply_sequence")
+        data = await self._post(msg, "messages", dict(payload, msg_id=msg.message_id, msg_seq=msg.reply_seq))
         receipt = data.get("id")
         if not isinstance(receipt, str) or not receipt.strip():
             raise DeliveryError("send_unconfirmed")

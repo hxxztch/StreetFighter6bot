@@ -9,11 +9,12 @@ from collections import OrderedDict, deque
 from src.ai import sf6_ai as ai
 from src.buckler.client import valid_player_id
 from src.leaderboard import build_leaderboard, current_week_id, snapshot_order, top_character
-from src.messaging import DeliveryError, UserError
+from src.messaging import DeliveryError, UnboundPlayer, UserError
+from src.progress import EMPTY, advance, is_progress_question
 
 LOG = logging.getLogger(__name__)
-BOARD_SECONDS = 130
-FAST = frozenset(("help", "bind", "unbind", "myid"))
+BOARD_SECONDS = 175
+FAST = frozenset(("help", "bind", "unbind", "myid", "progress"))
 COMMANDS = FAST | {"dashboard", "card", "weekly", "weekrefresh", "ai"}
 HELP = """街霸 6 · 指令
 /bind 玩家ID　绑定十位数字 ID
@@ -21,7 +22,8 @@ HELP = """街霸 6 · 指令
 /myid　查看自己的 ID
 /dashboard [ID 或 @群友]　战绩面板
 /card [ID 或 @群友]　攻防分析
-/weekly [页码]　查看本群周榜，每周首次查询时更新
+/weekly [页码]　查看本群周榜，每周首次查询或新绑定、换绑后更新
+/progress　查看我的查询进度，也可以问“怎么还没有结果”
 /ai 问题　结合战绩请教练分析
 /help　显示文字帮助，发送 /help 图片 查看指令图
 
@@ -31,6 +33,8 @@ HELP = """街霸 6 · 指令
 def action(msg):
     text = msg.text.strip()
     if not text.startswith("/"):
+        if (msg.mentioned or msg.direct) and is_progress_question(text):
+            return "progress", ""
         return ("chat", text) if msg.mentioned else ("", "")
     parts = text[1:].split(maxsplit=1)
     if not parts or parts[0].lower() not in COMMANDS:
@@ -141,6 +145,8 @@ class Commands:
         if not cmd:
             return None
         user = self.member(msg)
+        if cmd == "progress":
+            return EMPTY  # The live dispatcher owns the per-conversation query list.
         if cmd == "help":
             return ("群聊中请先 @机器人，再输入指令。\n" if self.official else "") + HELP
         if cmd == "help_image":
@@ -164,7 +170,11 @@ class Commands:
             return "你的玩家 ID 为 " + sid + "。" if sid else "请先使用 /bind 玩家ID 绑定。"
         if cmd in ("dashboard", "card"):
             sid = await self._resolve(msg, cmd, arg)
+            advance("正在读取实时战绩")
             data = await self.players.get(sid)
+            if getattr(data, "note", ""):
+                raise UserError("官网返回的战绩不完整，暂不生成图片。请稍后重新查询。")
+            advance("正在生成战绩图" if cmd == "dashboard" else "正在生成攻防分析图")
             return await (self.charts.card(data) if cmd == "card" else self.charts.dashboard(data))
         if cmd in ("weekly", "weekrefresh"):
             if msg.direct:
@@ -172,7 +182,9 @@ class Commands:
             if arg and (cmd == "weekrefresh" or not re.fullmatch("[1-9][0-9]{0,2}", arg)):
                 return "周榜页码请使用正整数，例如 /weekly 2。"
             week, group = current_week_id(), self.room(msg)
+            advance("正在核对本群绑定和本周快照")
             entries, note = await self._board(week, group, transport, cmd == "weekrefresh")
+            advance("正在生成周榜图片")
             return await self.charts.weekly(week, group, entries, note, number=int(arg or 1))
         if cmd == "ai":
             if not arg:
@@ -182,9 +194,11 @@ class Commands:
             bound = await self.db.binding(user)
             if bound:
                 try:
+                    advance("正在读取教练分析所需的实时战绩")
                     context = ai.build_player_context(await self.players.get(bound))
                 except UserError:
                     LOG.info("coach_profile_unavailable")
+            advance("正在整理教练建议")
             answer = await ai.ask_sf6(arg, context, client=self.model)
             if bound and not context and answer:
                 answer = "暂时读不到你的战绩，以下是通用建议。\n" + answer
@@ -205,13 +219,13 @@ class Commands:
                 raise UserError("请指定一位群友，或直接输入十位玩家 ID。")
             sid = await self.db.binding(self.member(msg, msg.target))
             if not sid:
-                raise UserError("这位群友尚未绑定，可以直接用十位玩家 ID 查询。")
+                raise UnboundPlayer("这位群友尚未绑定，可以直接用十位玩家 ID 查询。")
         elif arg:
             sid = arg
         else:
             sid = await self.db.binding(self.member(msg))
             if not sid:
-                raise UserError(f"请先 /bind 玩家ID，也可以直接 /{cmd} 玩家ID。")
+                raise UnboundPlayer(f"请先 /bind 玩家ID，也可以直接 /{cmd} 玩家ID。")
         if not valid_player_id(sid):
             raise UserError("请输入十位数字玩家 ID。旧绑定有误时可先 /unbind。")
         return sid
@@ -232,6 +246,8 @@ class Commands:
         # Readers join a pending refresh. A refresh that arrives after a reader
         # must commit last, even when the earlier request was much slower.
         task = self._boards.get((group, week, True)) or self._boards.get(key)
+        if task is not None and not task.done():
+            advance("正在等待本群已有的周榜查询完成")
         if task is None or task.done():
             previous = self._boards.get((group, week, False))
 
@@ -274,11 +290,12 @@ class Commands:
             if row["qq_id"] in members and members[row["qq_id"]][0] == row["sf6_id"]
         ]
         note = ""
-        # New bindings wait for the next snapshot. Removed or changed bindings are never shown.
-        if saved and not current and not refresh:
-            raise UserError("本周快照中没有当前绑定的成员，新绑定会在下次更新时显示。")
-        if refresh or not saved:
-            snapshot, failed = await self._snapshot(members, refresh)
+        # A saved row is unique per member. A missing (member, fighter) pair
+        # signals an addition or a rebind, even after a process restart. A
+        # removal alone only filters the displayed rows. No dirty flag to lose.
+        changed = bool(saved) and len(current) != len(members)
+        if refresh or not saved or changed:
+            snapshot, failed = await self._snapshot(members, refresh or changed)
             # Network calls can take minutes. Revalidate the group, including the
             # live OneBot roster, before responding even with an older snapshot.
             expected = {user: pair[0] for user, pair in members.items()}
@@ -314,15 +331,22 @@ class Commands:
     async def _snapshot(self, members, refresh):
         # Two consumers share an iterator on the same event loop. One stalled profile
         # cannot hold up its peers. On timeout, keep completed rows for display only.
-        ids = iter(dict.fromkeys(sid for sid, _ in members.values()))
+        unique = dict.fromkeys(sid for sid, _ in members.values())
+        ids = iter(unique)
         data = {}
+        completed = 0
+        advance(f"正在核对周榜战绩，已处理 0/{len(unique)} 位玩家")
 
         async def collect():
+            nonlocal completed
             for sid in ids:
                 try:
                     data[sid] = await self.players.get(sid, refresh=refresh, include_matches=False)
                 except UserError:
                     continue
+                finally:
+                    completed += 1
+                    advance(f"正在核对周榜战绩，已处理 {completed}/{len(unique)} 位玩家")
 
         jobs = [asyncio.create_task(collect()) for _ in range(2)]
         try:

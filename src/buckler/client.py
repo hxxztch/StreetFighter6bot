@@ -22,6 +22,7 @@ from src.buckler.session_store import CookieRotation, identity as _identity
 from src.config import BUCKLER_BASE_URL, BUCKLER_COOKIE_FILE, CACHE_TTL
 from src.http_policy import ResponseTooLarge, read_bytes, retry_delay
 from src.messaging import UserError
+from src.progress import advance
 
 __all__ = ["BucklerClient", "PlayerService", "fetch_player_data", "CHAR_CN", "_lp_to_tier"]
 _LOG = logging.getLogger(__name__)
@@ -55,6 +56,10 @@ def _denial(response):
 
 class TemporaryFailure(UserError):
     """Only temporary failures permit explicitly labeled, recent fallback data."""
+
+
+class _PageUnavailable(TemporaryFailure):
+    """A temporary gateway failure on an idempotent browser read."""
 
 
 class ProfileUnavailable(UserError):
@@ -198,7 +203,10 @@ class BucklerClient:
                     if 400 <= response.status_code < 500:
                         raise UserError("战绩查询被拒绝，请确认资料的访问权限。")
                     if not response.is_success:
-                        self._backoff = max(self._backoff, time.monotonic() + 20)
+                        delay = retry_delay(response, default=20, minimum=20)
+                        self._backoff = max(self._backoff, time.monotonic() + delay)
+                        if self.browser_session and response.status_code in (502, 503, 504):
+                            raise _PageUnavailable("官网暂时无法返回战绩，请稍后再试。")
                         raise TemporaryFailure("战绩服务暂时不可用，请稍后再试。")
                     content = await read_bytes(response, _DATA_LIMIT)
                     if issued is not None:
@@ -275,7 +283,28 @@ class BucklerClient:
             cookie = self._rotation.current(identity, header)
         issued = [] if self._rotate else None
         path = "/profile/" + sid
-        raw = await self._page(path, cookie, identity, issued=issued)
+        retried = False
+
+        async def read_page(url, params=None, *, issued=None):
+            # A single retry budget covers the entire lookup. Keep the pages
+            # already read. Never replay a denial, a redirect or a throttled request.
+            nonlocal retried
+            try:
+                return await self._page(url, cookie, identity, params, issued=issued)
+            except _PageUnavailable:
+                delay = max(0, self._backoff - time.monotonic())
+                if retried or delay > 30:
+                    raise
+                retried = True
+                advance("官网暂时无响应，稍后会重试当前页一次", player=True)
+                await asyncio.sleep(delay)
+                if identity != _identity(self.cookie_file):
+                    raise UserError("登录状态刚刚更新，请重新查询。") from None
+                advance("正在重试刚才未能读取的页面", player=True)
+                return await self._page(url, cookie, identity, params, issued=issued)
+
+        advance("正在读取玩家资料", player=True)
+        raw = await read_page(path, issued=issued)
         data = _parse(raw, sid)
         if not data:
             raise ProfileUnavailable("没有匹配的玩家资料，请核对 ID 和资料公开状态。")
@@ -285,15 +314,18 @@ class BucklerClient:
             current = play.get("current_season_id", seasons[0])
             recent = [s for s in seasons if type(s) is int and s != current and s >= 0][:3]
             try:
-                for season in recent:
-                    past = _parse(await self._page(path, cookie, identity, {"season": season}), sid)
+                for number, season in enumerate(recent, 1):
+                    advance(f"正在核对历史赛季，第 {number}/{len(recent)} 页", player=True)
+                    past = _parse(await read_page(path, {"season": season}), sid)
                     if past:
                         merge_season(data, past)
+                    else:
+                        data.note = "历史赛季数据不完整"
             except UserError:
                 data.note = "历史赛季数据不完整"
         if include_matches:
             try:
-                await self._matches(data, path, cookie, identity)
+                await self._matches(data, path, read_page)
             except UserError:
                 data.note = " · ".join(filter(None, [data.note, "近期对局未完整加载"]))
         if self.rejected:
@@ -304,12 +336,11 @@ class BucklerClient:
             self._rotation.accept(identity, cookie, issued)
         return data
 
-    async def _matches(self, data, path, cookie, identity):
+    async def _matches(self, data, path, read_page):
         seen = set()
         for page in range(1, 4):
-            raw = await self._page(
-                path + "/battlelog", cookie, identity, {"page": page} if page > 1 else None
-            )
+            advance(f"正在读取近期对局，第 {page} 页", player=True)
+            raw = await read_page(path + "/battlelog", {"page": page} if page > 1 else None)
             records = page_props(raw).get("replay_list")
             if not isinstance(records, list) or not _identifies(raw, data.player_id, allow_legacy=True):
                 raise UserError("近期对局不可用。")
@@ -367,6 +398,8 @@ class PlayerService:
                     task.exception()
 
             job.add_done_callback(done)
+        else:
+            advance("正在等待同一玩家的实时战绩", player=True)
         data = await asyncio.shield(job)
         # Another request may have received an explicit denial while we read SQLite.
         self._check_access()
@@ -397,7 +430,9 @@ class PlayerService:
                 return cached
         try:
             async with self._limit:
-                data = await asyncio.wait_for(self.upstream.fetch(sid, include_matches=include_matches), 38)
+                data = await asyncio.wait_for(
+                    self.upstream.fetch(sid, include_matches=include_matches), 145 if self.live else 38
+                )
             if not data or data.player_id != sid:
                 raise ProfileUnavailable("无法核实本次返回的玩家资料。")
         except ProfileUnavailable:

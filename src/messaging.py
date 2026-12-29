@@ -27,6 +27,7 @@ class Message:
     nickname: str = ""
     direct: bool = False
     expires_at: float = field(default=0, compare=False, repr=False)
+    reply_seq: int = field(default=1, compare=False, repr=False)
 
     def expired(self):
         return bool(self.expires_at and self.expires_at <= time.time())
@@ -58,6 +59,10 @@ class UploadDenied(DeliveryError):
 
 class UserError(Exception):
     """An intentionally public, pre-written response. Never copy remote exceptions here."""
+
+
+class UnboundPlayer(UserError):
+    """The requested member has no player binding in this conversation."""
 
 
 MAX_IMAGE = 4 * 1024 * 1024

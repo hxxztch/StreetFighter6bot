@@ -10,14 +10,18 @@ import re
 import time
 from collections import Counter, OrderedDict, deque
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from src.commands import FAST, action
 from src.database import REPLAY_LIMIT, REPLAY_SECONDS, message_digest
-from src.messaging import DeliveryError, Disconnected, StopService, UploadDenied, UserError
+from src.messaging import DeliveryError, Disconnected, StopService, UnboundPlayer, UploadDenied, UserError
+from src.progress import TITLES, QueryBook, observe
 
 LOG = logging.getLogger(__name__)
-TIMEOUTS = {"weekly": 160, "weekrefresh": 160, "card": 60, "dashboard": 60, "ai": 95, "chat": 50}
+TIMEOUTS = {"weekly": 210, "weekrefresh": 210, "card": 180, "dashboard": 180, "ai": 210, "chat": 50}
+NOTICE_DELAY = 0.6  # Avoid a second message for instant results and validation failures.
+REPLY_RESERVE = 65  # Token refresh, file upload and final passive message.
 
 
 @contextmanager
@@ -62,6 +66,8 @@ _STATES = {
 }
 _COUNTS = {
     "accepted",
+    "query_ack",
+    "query_ack_error",
     "delivered",
     "dropped",
     "rate_limited",
@@ -338,6 +344,9 @@ class Dispatcher:
         self.can_reply = can_reply
         self.fast = asyncio.Queue(10)
         self.slow = asyncio.Queue(14)
+        self.intake = asyncio.Queue(14)
+        self._checking = 0
+        self.queries = QueryBook()
         self._workers = []
         self._next_send = 0
         self._pacer = asyncio.Lock()
@@ -345,10 +354,10 @@ class Dispatcher:
 
     @property
     def queued(self):
-        return self.fast.qsize() + self.slow.qsize()
+        return self.fast.qsize() + self.slow.qsize() + self.intake.qsize() + self._checking
 
     def start(self):
-        for queue in (self.fast, self.slow, self.slow, self.slow):
+        for queue in (self.fast, self.intake, self.slow, self.slow, self.slow):
             self._workers.append(asyncio.create_task(self._worker(queue)))
 
     def submit(self, msg):
@@ -359,104 +368,202 @@ class Dispatcher:
             return
         cmd, _ = action(msg)
         queue = self.fast if cmd in FAST else self.slow
+        if self.app.settings.transport == "official" and cmd in TITLES:
+            queue = self.intake
         key = json.dumps([self.app.settings.transport, self.app.room(msg), msg.key])
-        reason = self.limiter.refusal(msg, cmd, full=queue.full(), digest=message_digest(key))
+        full = queue.full() if queue is self.fast else self.queued - self.fast.qsize() >= self.slow.maxsize
+        reason = self.limiter.refusal(msg, cmd, full=full, digest=message_digest(key))
         if reason:
             self.health.counts[reason] += 1
             if reason != "duplicate":
                 self.health.counts["dropped"] += 1
             return
-        queue.put_nowait((time.monotonic(), cmd, msg, key))
+        queue.put_nowait((time.monotonic(), cmd, msg, key, None))
         self.health.counts["accepted"] += 1
+
+    async def _notice(self, msg, job):
+        # A bounded intake worker has already claimed this event in SQLite.
+        try:
+            await asyncio.wait_for(job.result_ready.wait(), NOTICE_DELAY)
+            return
+        except asyncio.TimeoutError:
+            pass
+        await self._pace()
+        if job.result_ready.is_set() or msg.expired() or (self.can_reply and not self.can_reply(msg)):
+            return
+        if msg.expires_at and msg.expires_at - time.time() <= REPLY_RESERVE:
+            return
+        # Reserve seq 1 before I/O, including when QQ's receipt is lost.
+        job.notice_attempted = True
+        try:
+            await self.link.send_text(msg, job.acknowledgement(msg.direct))
+            self.health.counts["query_ack"] += 1
+        except StopService as exc:
+            if not self.fatal.done():
+                self.fatal.set_result(exc)
+            raise
+        except Exception as exc:
+            self.health.counts["query_ack_error"] += 1
+            LOG.warning("query_notice_unconfirmed type=%s", type(exc).__name__)
 
     async def _worker(self, queue):
         while True:
-            queued, cmd, msg, key = await queue.get()
+            queued, cmd, msg, key, job = await queue.get()
+            if queue is self.intake:
+                self._checking += 1
+            outcome = "cancelled"
             try:
-                if time.monotonic() - queued > 60 or msg.expired():
+                if (not job and time.monotonic() - queued > 60) or msg.expired():
                     self.health.counts["expired"] += 1
+                    outcome = "expired"
                     continue
-                if not await self.app.db.claim(key):
+                if job is None and not await self.app.db.claim(key):
                     self.health.counts["duplicate"] += 1
                     continue
                 media = cmd in ("weekly", "weekrefresh", "card", "dashboard", "help_image")
                 if self.can_reply and not self.can_reply(msg, media=media):
                     if media and self.can_reply(msg, media=False):
-                        await self._deliver(msg, self._media_notice())
+                        await self._deliver(await self._final_message(msg, job), self._media_notice())
                     else:
                         self.health.counts["paused"] += 1
+                    outcome = "blocked" if media else "failed"
                     continue
-                await self._run(msg, cmd)
+                if queue is self.intake:
+                    pending = self.queries.begin(msg, cmd, queued)
+                    pending.notice = asyncio.create_task(self._notice(msg, pending))
+                    self.slow.put_nowait((queued, cmd, msg, key, pending))
+                    continue
+                if job:
+                    job.stage = "正在核对查询条件"
+                with observe(job):
+                    outcome = await self._run(msg, cmd, job)
             except StopService as exc:
                 if not self.fatal.done():
                     self.fatal.set_result(exc)
                 return
             except DeliveryError as exc:
+                outcome = "unconfirmed"
                 self.health.counts["send_error"] += 1
                 LOG.warning("reply_unconfirmed kind=%s", str(exc))
             except Exception as exc:
+                outcome = "failed"
                 self.health.counts["error"] += 1
                 LOG.error("job_error type=%s", type(exc).__name__)
             finally:
+                if queue is self.intake:
+                    self._checking -= 1
+                if job:
+                    if not job.notice.done():
+                        job.notice.cancel()
+                    self.queries.finish(job, outcome)
+                    if cmd in ("card", "dashboard"):
+                        source = "mention" if msg.target else ("explicit" if action(msg)[1] else "self")
+                        LOG.info("query_end command=%s source=%s outcome=%s seconds=%.1f",
+                                 cmd, source, outcome, time.monotonic() - queued)
                 queue.task_done()
 
-    async def _run(self, msg, cmd):
+    async def _final_message(self, msg, job):
+        if not job:
+            return msg
+        job.result_ready.set()
+        await job.notice
+        if job.notice_attempted and self.can_reply and not self.can_reply(msg):
+            # A missing acknowledgement can start a transport cooldown. The
+            # final result has never been sent, so wait once if time permits.
+            delay = self.link.reply_delay(msg) if hasattr(self.link, "reply_delay") else 0
+            remaining = msg.expires_at - time.time() - REPLY_RESERVE if msg.expires_at else 90
+            if 0 < delay <= min(90, remaining):
+                job.stage = "结果已就绪，正在等待 QQ 恢复发送"
+                await asyncio.sleep(delay)
+        job.stage = "正在发送结果，等待 QQ 确认"
+        return replace(msg, reply_seq=2) if job.notice_attempted else msg
+
+    async def _run(self, msg, cmd, job=None):
+        outcome = "sent"
         try:
-            reply = await asyncio.wait_for(self.app.execute(msg, self.link), TIMEOUTS.get(cmd, 10))
+            budget = TIMEOUTS.get(cmd, 10)
+            if job:
+                budget -= time.monotonic() - job.started
+                if msg.expires_at:
+                    budget = min(budget, msg.expires_at - time.time() - REPLY_RESERVE)
+                if budget <= 0:
+                    raise asyncio.TimeoutError()
+            if cmd == "progress":
+                reply = self.queries.describe(msg)
+            else:
+                reply = await asyncio.wait_for(self.app.execute(msg, self.link), budget)
         except asyncio.TimeoutError:
+            outcome = "timeout"
             reply = "处理超时，请稍后重新查询。"
             self.health.counts["timeout"] += 1
         except UserError as exc:
+            outcome = "timeout" if "超时" in str(exc) else "failed"
+            if isinstance(exc, UnboundPlayer):
+                outcome = "unbound"
             reply = str(exc)
             self.health.counts["unavailable"] += 1
         except (DeliveryError, StopService):
             raise
         except Exception as exc:
+            outcome = "failed"
             LOG.error("command_error command=%s type=%s", cmd, type(exc).__name__)
             self.health.counts["error"] += 1
             reply = "这次处理失败，请稍后再试。"
-        if reply:
-            await self._deliver(msg, reply)
+        if not reply:
+            return "failed"
+        status = await self._deliver(await self._final_message(msg, job), reply)
+        return outcome if status == "sent" else status
 
     def _media_notice(self):
         self.health.counts["media_blocked"] += 1
         return "当前会话暂时无法上传图片，请管理员核对机器人富媒体权限。文字指令仍可使用。"
 
-    async def _deliver(self, msg, reply):
+    async def _pace(self):
         async with self._pacer:
             pause = self._next_send - time.monotonic()
             if pause > 0:
                 await asyncio.sleep(pause)
             self._next_send = time.monotonic() + 0.7
+
+    async def _deliver(self, msg, reply):
+        await self._pace()
         if msg.expired():
             self.health.counts["expired"] += 1
-            return
+            return "expired"
+        result = "sent"
         if isinstance(reply, (Path, bytes)):
             self.health.counts["image_ready"] += 1
             try:
                 await self.link.send_image(msg, reply)
                 self.health.counts["image_delivered"] += 1
             except UploadDenied:
-                # This is still the first passive reply. Never fall back after a message submission.
+                # No final message was submitted. Reuse its reserved sequence for text.
+                result = "blocked"
                 await self.link.send_text(msg, self._media_notice())
         else:
             text = str(reply).replace("\x00", "").strip()
             if len(text) > 1500:
                 text = text[:1490] + "…（已截短）"
             if not text:
-                return
+                return "failed"
             await self.link.send_text(msg, text)
         self.health.counts["delivered"] += 1
+        return result
 
     async def drain(self):
+        await self.intake.join()
         await asyncio.gather(self.fast.join(), self.slow.join())
 
     async def close(self):
+        notices = [j.notice for j in self.queries.active.values()]
+        for notice in notices:
+            notice.cancel()
         for task in self._workers:
             task.cancel()
-        await asyncio.gather(*self._workers, return_exceptions=True)
+        await asyncio.gather(*self._workers, *notices, return_exceptions=True)
         self._workers.clear()
-        for queue in (self.fast, self.slow):
+        self.queries.active.clear()
+        for queue in (self.fast, self.intake, self.slow):
             while not queue.empty():
                 queue.get_nowait()
                 queue.task_done()
